@@ -4,8 +4,8 @@
 // the *literal* `Display` string of `tauri_plugin_updater::Error::ReleaseNotFound`
 // — the frontend never sees the Rust enum itself, only whatever string the
 // `plugin:updater|check` command's `Err` serializes to (`Error`'s `Serialize`
-// impl just calls `self.to_string()` — tauri-plugin-updater-2.10.1
-// src/error.rs:96-103).
+// impl just calls `self.to_string()` — tauri-plugin-updater-2.14.1
+// src/error.rs:131-138).
 //
 // `Cargo.toml` pins `tauri-plugin-updater = "2"` (no patch pin), so a
 // routine `cargo update` could silently reword this message and desync it
@@ -19,7 +19,7 @@ mod tests {
 
     #[test]
     fn release_not_found_display_matches_frontend_classifier_literal() {
-        // tauri-plugin-updater-2.10.1 src/error.rs:24-26:
+        // tauri-plugin-updater-2.14.1 src/error.rs:24-26:
         //   /// Could not fetch a valid response from the server.
         //   #[error("Could not fetch a valid release JSON from the remote")]
         //   ReleaseNotFound,

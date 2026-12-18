@@ -305,13 +305,48 @@ the open issue queue.
   changes the updater signature's trusted comment), @codemirror/commands
   6.11 (moves macOS toggleBlockComment from Shift-Option-A to
   Shift-Ctrl-A), and major upgrades (vite 8, vitest 5, TypeScript 7).
-- [ ] Rust dependency refresh, one crate per PR (`Cargo.lock` has not moved
-  since #341): encoding_rs 0.8.35 → 0.8.40+ (0.8.40 fixes buffer-boundary
-  handling in the two-byte legacy decoders used by streaming decode;
-  MSRV 1.88) with a streaming round-trip test at every split point; and
-  tauri-plugin-updater 2.10.1 → 2.12+ only after re-checking the
-  `updater_errors.rs` pin test and `src/updaterErrors.ts` (2.14.0 changes
-  what `Updater::check` returns in some cases). See overlay §4.
+- [ ] Rust dependency refresh, one crate per PR: encoding_rs 0.8.35 →
+  0.8.40+ (0.8.40 fixes buffer-boundary handling in the two-byte legacy
+  decoders used by streaming decode; MSRV 1.88) with a streaming
+  round-trip test at every split point. See overlay §4.
+- [ ] Dependabot alert #1 / issue #339 (glib 0.18.5,
+  GHSA-wrw7-89jp-8q8g, fixed in glib 0.20): Linux-only, pulled in through
+  the tauri GTK stack (gtk 0.18 via tauri, tao, wry and muda; webkit2gtk
+  2.0). Do not dismiss it; fix it the next time work starts in
+  this repo. tauri 2.12.x still uses gtk 0.18; checked on crates.io
+  2026-12-18, tauri 2.13.0 (2026-11-28, MSRV 1.92) and 2.13.1 already
+  moved to gtk ^0.19 (muda 0.22, tao 0.38, wry 0.58, webkit2gtk ^3), which
+  depend on glib ^0.22. So the fix is a separate PR that bumps tauri to
+  2.13.x together with `@tauri-apps/api` 2.13 in package-lock.json (the
+  CLI's mismatch check needs the same major.minor) after reading the
+  2.13 changelog. First check the latest tauri on crates.io again.
+- [x] tauri-plugin-updater 2.10.1 → 2.14.1 for the `zip` advisories
+  (Dependabot #35, #38, #39; zip 4.6.1 → 9.10.0). 2.14.1 needs
+  `tauri` ^2.12, so tauri 2.11.5 → 2.12.7 moved with it (wry, tao, muda
+  and the other tauri-* crates follow), and `@tauri-apps/api` 2.11.1 →
+  2.12.5 in package-lock.json so the CLI's major/minor mismatch check
+  keeps passing. `@tauri-apps/cli` stays at 2.11.4, so `tauri build`
+  now prints a tauri-build warning that `STATIC_VCRUNTIME` is deprecated:
+  CLI 2.11.x sets it to `true` in `build` only, which matches the config
+  default, so `tauri build` links the same way as before. `tauri dev` and
+  plain `cargo` builds on Windows (CI's clippy/test) don't set it and now
+  link the VC runtime statically too, because tauri-build 2.7 falls back
+  to that config default when the variable is unset. The warning goes
+  away with CLI 2.12+, held back above for its signature change. That change is smaller than it
+  sounds: CLI 2.11.5+ adds `version:` to the signature's trusted comment,
+  which updater 2.10.1 ignores and updater 2.14.1 compares with the feed's
+  `version` (`SignedVersionMismatch` if they differ); this repo's feed
+  version comes from `tauri.conf.json`, so they match. The
+  `updater_errors.rs` pin test and `src/updaterErrors.ts` were re-checked
+  against 2.14.1 (`ReleaseNotFound` text and the reqwest 0.13.4 markers
+  are unchanged); the 2.14.0 `Updater::check` → `None` change lands on the
+  existing "up to date" path.
+  Not yet verified, check at the next release: (1) on macOS, tauri 2.12
+  restarts the app through LaunchServices (`open -n -g`, no focus steal),
+  so after "Download and Restart" confirm the updated app comes back to
+  the foreground; (2) Windows NSIS/MSI packaging with CLI 2.11.4 and
+  tauri 2.12.7 has only been covered by CI's `cargo clippy` / `cargo
+  test`, not by `release.yml`.
 
 ## UI/UX pass (2026-10-05)
 

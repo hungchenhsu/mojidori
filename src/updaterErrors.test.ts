@@ -4,7 +4,7 @@ import { classifyUpdateCheckError } from "./updaterErrors";
 
 describe("classifyUpdateCheckError", () => {
   it("classifies the exact ReleaseNotFound Display string as releaseNotFound (issue #330: draft/unpublished release, 404)", () => {
-    // Literal from tauri-plugin-updater-2.10.1 src/error.rs:24-26 — pinned
+    // Literal from tauri-plugin-updater-2.14.1 src/error.rs:24-26 — pinned
     // Rust-side by src-tauri/src/updater_errors.rs.
     expect(classifyUpdateCheckError("Could not fetch a valid release JSON from the remote")).toBe(
       "releaseNotFound",

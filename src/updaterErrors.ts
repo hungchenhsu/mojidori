@@ -8,7 +8,7 @@
 // its own module doc comment — no `@tauri-apps/plugin-updater` guest
 // bindings involved), so a failed check rejects with whatever
 // `tauri_plugin_updater::Error`'s `Serialize` impl produces — just
-// `self.to_string()` (tauri-plugin-updater-2.10.1 src/error.rs:96-103).
+// `self.to_string()` (tauri-plugin-updater-2.14.1 src/error.rs:131-138).
 // The frontend therefore only ever sees a plain string, never the Rust
 // enum itself; this module classifies purely by matching substrings of
 // that string. It intentionally does not try to further split "the feed
@@ -19,16 +19,16 @@ export type UpdateCheckErrorClass = "network" | "releaseNotFound" | "other";
 
 /**
  * Exact `Display` text of `tauri_plugin_updater::Error::ReleaseNotFound`
- * (tauri-plugin-updater-2.10.1 src/error.rs:24-26:
+ * (tauri-plugin-updater-2.14.1 src/error.rs:24-26:
  * `#[error("Could not fetch a valid release JSON from the remote")]`).
  *
- * `Updater::check` (src/updater.rs:483-528) only ever records a
- * `last_error` for a transport-level failure (line 514-517,
+ * `Updater::check` (src/updater.rs:533-662) only ever records a
+ * `last_error` for a transport-level failure (line 647-650,
  * `Err(err) => last_error = Some(err.into())`) or a malformed JSON *body*
- * (line 503-506, deserializing into `RemoteRelease`) — a non-success HTTP
- * status is only logged, never recorded as `last_error` (line 508-512).
+ * (lines 623-640, deserializing into `RemoteRelease`) — a non-success HTTP
+ * status is only logged, never recorded as `last_error` (lines 641-645).
  * So once every configured endpoint has been tried without a successful
- * parse, it's line 528 (`remote_release.ok_or(Error::ReleaseNotFound)`)
+ * parse, it's line 661 (`remote_release.ok_or(Error::ReleaseNotFound)`)
  * that actually fires — identically for a 404 (unpublished release, this
  * issue's trigger), a 403, or a 500. There is no way to tell those apart
  * from this string alone.
@@ -47,10 +47,10 @@ const RELEASE_NOT_FOUND_ERROR_TEXT = "Could not fetch a valid release JSON from 
  * regardless of the underlying cause (DNS failure, connection refused,
  * TLS handshake, timeout, redirect loop, malformed body bytes…) — see
  * reqwest-0.13.4 src/error.rs:236-280 (the reqwest version
- * tauri-plugin-updater 2.10.1 actually pins, per src-tauri/Cargo.lock).
+ * tauri-plugin-updater 2.14.1 actually pins, per src-tauri/Cargo.lock).
  * `tauri_plugin_updater::Error::Reqwest` and `Error::Io` are both
- * `#[error(transparent)]` (error.rs:16-17, 39-41), so any transport-layer
- * failure `Updater::check` hits (updater.rs:514-517) comes through as one
+ * `#[error(transparent)]` (error.rs:16-17, 42-43), so any transport-layer
+ * failure `Updater::check` hits (updater.rs:647-650) comes through as one
  * of these. reqwest's `Display` deliberately never writes its `source()`
  * chain (error.rs:236-280 never touches `self.inner.source`), so the
  * underlying OS/DNS text is never part of the string — matching these
@@ -59,7 +59,7 @@ const RELEASE_NOT_FOUND_ERROR_TEXT = "Could not fetch a valid release JSON from 
  *
  * `Kind::Decode`'s "error decoding response body" is deliberately *not*
  * listed (issue #345): `Updater::check`'s success path calls
- * `res.json().await?` (updater.rs:503-506), so a fully-received but
+ * `res.json().await?` (updater.rs:623), so a fully-received but
  * syntactically invalid JSON body surfaces as Decode — that's a
  * feed-content problem the network dialog would actively misdiagnose
  * ("check your connection"). The trade-off: reqwest also wraps a
