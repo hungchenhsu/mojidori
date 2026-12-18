@@ -115,7 +115,7 @@ describe("checkForUpdatesAndPrompt — check() fails", () => {
   it("silent: false shows the neutral 'update info unavailable' dialog for a ReleaseNotFound rejection, not the network one", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     // Exact Display string of tauri_plugin_updater::Error::ReleaseNotFound
-    // (tauri-plugin-updater-2.10.1 src/error.rs:24-26), pinned Rust-side by
+    // (tauri-plugin-updater-2.14.1 src/error.rs:24-26), pinned Rust-side by
     // src-tauri/src/updater_errors.rs.
     invoke.mockRejectedValueOnce("Could not fetch a valid release JSON from the remote");
     const { deps } = makeDeps();

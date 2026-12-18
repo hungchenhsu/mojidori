@@ -326,6 +326,12 @@ async function runCheckForUpdatesAndPrompt(
     }
     return;
   }
+  // `null` covers every "nothing to install" outcome of `Updater::check`:
+  // a 204 response, and a release that is not newer than this build. Since
+  // tauri-plugin-updater 2.14.0 the latter also resolves to `null` when the
+  // feed has no entry for this platform (tauri-plugin-updater-2.14.1
+  // src/updater.rs:706-720, `update_from_release`); before, that case
+  // rejected with `TargetNotFound` and showed the generic check-error dialog.
   if (!update) {
     if (!options.silent) {
       await messageDialog(t("updater.upToDateMessage"), {
