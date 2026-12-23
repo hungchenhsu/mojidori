@@ -299,7 +299,7 @@ competing OS-level accelerator on the same key. These are marked
 
 Preferences… lives in the **Mojidori** application menu on macOS and in the
 File menu everywhere else — same shortcut either way. Quit has no bound
-accelerator on Windows/Linux; File > Exit still works by menu click, and
+accelerator on Windows/Linux; File > Quit Mojidori works by menu click, and
 the window's own close control is the usual way out.
 
 ### Edit

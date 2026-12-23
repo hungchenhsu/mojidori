@@ -445,6 +445,22 @@ WKWebView/WebView2 acceptance is collected for the user.
   Regression coverage uses the real asynchronous JavaScript language loader
   on `$foo foo` and switches back to plain text.
 
+## Core review (2026-12-23)
+
+Three independent reviews of the Rust core and the main frontend modules.
+
+- [x] Hot exit: Quit goes through the window's close handler instead of the
+  predefined item, which ended the process before backups were written; the
+  backup debounce has a 10 s maximum wait; closing re-checks for edits made
+  while it writes; nothing touches the tab list or session until restore has
+  finished (`startupgate.ts`). If the WebView stops answering, asking to
+  quit again after ten seconds exits anyway (`quit.rs`). Quitting from the
+  Dock or the app switcher, `osascript`, and logging out still send
+  `terminate:` and bypass the close handler (tao offers no hook), so they
+  rely on the maximum wait. Native acceptance pending, on macOS and Windows:
+  type and quit within two seconds, then relaunch; the same with the window
+  minimized or hidden, and with an open/save dialog showing.
+
 ## Explicit non-goals
 
 These are out of scope — not "later", but **not what this project is**:

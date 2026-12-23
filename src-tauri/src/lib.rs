@@ -25,6 +25,7 @@ mod mojibake;
 mod normalize;
 mod openfile_probe;
 mod prefs;
+mod quit;
 mod recent;
 mod replaceinfiles;
 mod search;
@@ -1448,6 +1449,7 @@ pub fn run() {
         // Lets the updater flow (src/updater.ts) relaunch the app after
         // installing a downloaded update (ROADMAP.md D2).
         .plugin(tauri_plugin_process::init())
+        .manage(quit::PendingQuit::default())
         .manage(PendingFiles(Mutex::new(existing_paths_from_args(
             std::env::args(),
         ))))
@@ -1530,6 +1532,10 @@ pub fn run() {
             }
         })
         .on_menu_event(|app, event| {
+            if event.id().0 == "quit" {
+                quit::request(app);
+                return;
+            }
             let _ = app.emit("mojidori://menu", event.id().0.as_str());
         })
         .invoke_handler(tauri::generate_handler![
@@ -1546,6 +1552,7 @@ pub fn run() {
             prefs::load_preferences,
             prefs::save_preferences,
             menu::sync_theme_menu,
+            quit::quit_answered,
             menu::sync_read_only_menu,
             menu::sync_reopen_closed_tab_menu,
             menu::sync_clear_recent_menu,

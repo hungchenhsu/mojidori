@@ -1,6 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { type CloseRequestedEvent, getCurrentWindow } from "@tauri-apps/api/window";
 import {
   confirm as confirmDialog,
   message as messageDialog,
@@ -65,6 +65,7 @@ import {
   type LineIndex,
   type OpenedDocument,
   type PaletteCommand,
+  quitAnswered,
   type SessionData,
   type SessionFile,
 } from "./ipc";
@@ -139,6 +140,7 @@ import {
 import { fingerprintsEqual, mustDefer, nextDrainStep } from "./savemutex";
 import { createSessionPersister } from "./sessionpersist";
 import { runStreamConvert } from "./streamconvert";
+import { createStartupGate, loadSessionDocs } from "./startupgate";
 import { showStreamReplace } from "./streamreplace";
 import { shouldTrimTrailingWhitespaceOnSave } from "./trimonsave";
 import { checkForUpdatesAndPrompt, type UpdaterDeps } from "./updater";
@@ -423,6 +425,7 @@ const editor = createEditor(
 // window never needs to ask about unsaved changes.
 
 const BACKUP_DEBOUNCE_MS = 2000;
+const BACKUP_MAX_WAIT_MS = 10_000;
 
 /** Per-document ordered backup writes/deletes; `doc.backupName` is
  *  committed only after a write verifiably lands, so `collectSession`
@@ -445,6 +448,7 @@ const backups = createBackupPipeline({
  *  instead (issue #263). */
 const backupFlush = createBackupFlushScheduler<Doc>({
   debounceMs: BACKUP_DEBOUNCE_MS,
+  maxWaitMs: BACKUP_MAX_WAIT_MS,
   active: () => tabs.active,
   activeContent: () => editor.content(),
   flush: (doc, content) =>
@@ -712,7 +716,16 @@ const sessionPersist = createSessionPersister({
   save: saveSession,
 });
 
+/** Closed until restoreSession has put the previous session's tabs in
+ *  place; see startupgate.ts for what must wait and why. */
+const startupGate = createStartupGate();
+// Anything typed before that would be replaced by the restored document
+// without a trace; showActive() sets each document's own state.
+editor.setReadOnly(true);
+
 function persistSession(): void {
+  // A partial tab list must never replace the session it is restored from.
+  if (!startupGate.isOpen) return;
   void sessionPersist.persist().catch(() => {
     // Session persistence is best-effort; never interrupt editing over it.
   });
@@ -741,12 +754,14 @@ function activate(id: number): void {
 }
 
 function newTab(): void {
+  if (!startupGate.isOpen) return;
   stashActive();
   tabs.add(makeUntitled());
   showActive();
 }
 
 function cycleTab(offset: number): void {
+  if (!startupGate.isOpen) return;
   stashActive();
   tabs.cycle(offset);
   showActive();
@@ -2103,6 +2118,7 @@ function extensionHint(path: string): string | undefined {
  *  reopenClosedTab passes the offset recorded at close time. A path
  *  that's already open keeps that tab's own cursor instead. */
 async function openPath(path: string, cursor = 0): Promise<void> {
+  await startupGate.opened;
   const existing = tabs.findByPath(path);
   if (existing) {
     activate(existing.id);
@@ -2114,6 +2130,13 @@ async function openPath(path: string, cursor = 0): Promise<void> {
     // the preference table says by then (issue #264).
     const hint = extensionHint(path);
     const opened = await openDocument(path, undefined, hint);
+    // Another open of the same file may have finished during the await. Two
+    // tabs for one path would each save over the other.
+    const raced = tabs.findByPath(path);
+    if (raced) {
+      activate(raced.id);
+      return;
+    }
     stashActive();
     const previous = tabs.active;
     tabs.add(docFromOpened(opened, cursor, hint ?? null));
@@ -3776,7 +3799,20 @@ window.addEventListener("keydown", (event) => {
  * rationale as the line-operation cases.
  */
 function dispatchMenuCommand(id: string): void {
+  if (!startupGate.isOpen) {
+    // Opening can wait. Anything else would act on a document the user
+    // hasn't seen yet, so it is dropped.
+    if (id === "open") {
+      void startupGate.opened.then(() => dispatchMenuCommand(id));
+      return;
+    }
+    if (id !== "quit") return;
+  }
   switch (id) {
+    // Only the Command Palette gets here; quit.rs handles the menu item.
+    case "quit":
+      void getCurrentWindow().close();
+      break;
     case "new_tab":
       newTab();
       break;
@@ -4205,17 +4241,48 @@ const updaterDeps: UpdaterDeps = {
 // If any backup cannot be written (disk full, unwritable config dir),
 // closing would silently break that promise, so the window stays open
 // and the user chooses: fix the problem, or discard knowingly (#63).
+let closing = false;
+let askingAboutClose = false;
 void getCurrentWindow().onCloseRequested(async (event) => {
-  backupFlush.cancel();
-  const failedTitles: string[] = [];
-  for (const doc of tabs.docs) {
-    if (!doc.dirty || doc.truncated) continue;
-    const content =
-      doc.id === tabs.activeId ? editor.content() : contentOf(doc.buffer);
-    if (!(await backups.flush(doc, content))) failedTitles.push(doc.title);
+  // Still restoring: nothing here is newer than what is on disk, and the
+  // tab list isn't complete enough to write back.
+  if (!startupGate.isOpen) return;
+  // Asked again while the first request is still being handled: one flush
+  // and one dialog are enough.
+  if (closing) {
+    event.preventDefault();
+    if (askingAboutClose) void quitAnswered().catch(() => {});
+    return;
+  }
+  closing = true;
+  try {
+    await handleCloseRequest(event);
+  } finally {
+    closing = false;
+  }
+});
+
+async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
+  let failedTitles: string[] = [];
+  // The window stays editable while the backups are written, so go again if
+  // anything changed meanwhile. Bounded: closing must not wait forever on
+  // someone who keeps typing.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    backupFlush.cancel();
+    const before = updateFlushSignature();
+    failedTitles = [];
+    for (const doc of tabs.docs) {
+      if (!doc.dirty || doc.truncated) continue;
+      const content =
+        doc.id === tabs.activeId ? editor.content() : contentOf(doc.buffer);
+      if (!(await backups.flush(doc, content))) failedTitles.push(doc.title);
+    }
+    if (failedTitles.length > 0 || updateFlushSignature() === before) break;
   }
   if (failedTitles.length > 0) {
     event.preventDefault();
+    askingAboutClose = true;
+    void quitAnswered().catch(() => {});
     // A rejected dialog counts as cancel — staying open is the safe side.
     const discard = await confirmDialog(
       t("dialog.backupFailedMessage", failedTitles),
@@ -4224,7 +4291,11 @@ void getCurrentWindow().onCloseRequested(async (event) => {
         kind: "warning",
         okLabel: t("dialog.backupFailedDiscard"),
       },
-    ).catch(() => false);
+    )
+      .catch(() => false)
+      .finally(() => {
+        askingAboutClose = false;
+      });
     if (discard) {
       // Deliberately keep any backup a *previous* flush wrote, and keep
       // the session referencing it: the next launch may resurrect an
@@ -4243,7 +4314,7 @@ void getCurrentWindow().onCloseRequested(async (event) => {
   // Same reasoning as the discard branch above: through sessionPersist so
   // this final write is ordered after anything already queued.
   await sessionPersist.persist().catch(() => {});
-});
+}
 
 document
   .querySelector<HTMLElement>("#chunk-prev")!
@@ -4291,7 +4362,7 @@ function bumpUntitledCounter(title: string): void {
   }
 }
 
-/** Restore one session entry from its hot-exit backup, if present. Backup
+/** Load one session entry from its hot-exit backup, if present. Backup
  *  read failures (as opposed to "this entry never had a backup", which is
  *  silent) push `title` onto `unreadable` instead of surfacing a dialog
  *  here — restoreSession warns once for the whole restore instead of once
@@ -4299,17 +4370,18 @@ function bumpUntitledCounter(title: string): void {
 async function restoreFromBackup(
   file: SessionFile,
   unreadable: string[],
-): Promise<boolean> {
-  if (!file.backup) return false;
+): Promise<Doc | null> {
+  if (!file.backup) return null;
   const title =
     file.title || (file.path ? basename(file.path) : t("app.untitled"));
   const content = await loadBackup(file.backup).catch(() => null);
   if (content === null) {
     unreadable.push(title);
-    return false;
+    return null;
   }
   bumpUntitledCounter(title);
-  tabs.add({
+  if (file.path) void watchFile(file.path).catch(() => {});
+  return {
     id: nextId++,
     path: file.path,
     title,
@@ -4347,9 +4419,7 @@ async function restoreFromBackup(
     fingerprint: null,
     byteDriftChecked: false,
     buffer: editor.newBuffer(content, false, file.cursor ?? 0),
-  });
-  if (file.path) void watchFile(file.path).catch(() => {});
-  return true;
+  };
 }
 
 /** Reopen the files from the previous session; missing files are skipped. */
@@ -4359,27 +4429,30 @@ async function restoreSession(): Promise<void> {
   // loop further down, then reported as one dialog at the end instead of
   // one per failed tab (v0.6 V2 IPC-error-surfacing audit #1).
   const unreadableBackups: string[] = [];
-  for (const file of session?.files ?? []) {
-    try {
-      if (await restoreFromBackup(file, unreadableBackups)) continue;
-      if (file.path) {
-        const opened = await openDocument(file.path, file.encoding);
-        // The hint environment of *this* open action (issue #264): the
-        // restore decodes with the session's explicit encoding, so no
-        // detection ran, but diagnostics still hypothesize "what would
-        // auto-detect choose" — anchor that to restore time, matching
-        // openPath's capture-at-open semantics.
-        const doc = docFromOpened(opened, file.cursor ?? 0, extensionHint(file.path) ?? null);
-        // docFromOpened only knows what open_document returned — the
-        // user-lock is session-only state layered on afterward, same
-        // reasoning as restoreFromBackup's literal above.
-        doc.userReadOnly = file.userReadOnly ?? false;
-        tabs.add(doc);
-      }
-    } catch {
-      // The file may have been moved or deleted since last session.
-    }
-  }
+  // Load everything before showing anything: adding tabs one by one would
+  // leave the last-added document active while the editor is still empty
+  // (see startupgate.ts).
+  const { docs: restored, active } = await loadSessionDocs(
+    session?.files ?? [],
+    session?.active ?? 0,
+    async (file) => {
+      const fromBackup = await restoreFromBackup(file, unreadableBackups);
+      if (fromBackup) return fromBackup;
+      if (!file.path) return null;
+      const opened = await openDocument(file.path, file.encoding);
+      // The hint environment of *this* open action (issue #264): the
+      // restore decodes with the session's explicit encoding, so no
+      // detection ran, but diagnostics still hypothesize "what would
+      // auto-detect choose" — anchor that to restore time, matching
+      // openPath's capture-at-open semantics.
+      const doc = docFromOpened(opened, file.cursor ?? 0, extensionHint(file.path) ?? null);
+      // docFromOpened only knows what open_document returned — the
+      // user-lock is session-only state layered on afterward, same
+      // reasoning as restoreFromBackup's literal above.
+      doc.userReadOnly = file.userReadOnly ?? false;
+      return doc;
+    },
+  );
   // Recover backups the session index doesn't account for: either the
   // index itself is missing/corrupt (issue #62), or it's merely stale (a
   // backup landed on disk without ever being recorded, or its entry was
@@ -4412,7 +4485,7 @@ async function restoreSession(): Promise<void> {
       untitledCounter === 1
         ? t("app.untitled")
         : t("app.untitledNumbered", untitledCounter);
-    tabs.add({
+    restored.push({
       id: nextId++,
       path: null,
       title,
@@ -4449,14 +4522,15 @@ async function restoreSession(): Promise<void> {
       buffer: editor.newBuffer(content, false, 0),
     });
   }
-  if (tabs.docs.length === 0) {
-    tabs.add(makeUntitled());
-  } else {
-    const index = Math.min(session?.active ?? 0, tabs.docs.length - 1);
-    tabs.setActive(tabs.docs[index].id);
-  }
+  // From here to the open gate runs without an await, so nothing can see a
+  // half-built tab list.
+  if (restored.length === 0) restored.push(makeUntitled());
+  for (const doc of restored) tabs.add(doc);
+  const fallback = Math.min(session?.active ?? 0, restored.length - 1);
+  tabs.setActive((active ?? restored[fallback]).id);
   showActive();
   editor.revealCursor();
+  startupGate.open();
   // Fired with `void`, not awaited: these are informational, after the
   // fact, and must not delay takePendingFiles()/openPath() for files an
   // OS "Open With"/CLI invocation asked Mojidori to open (issue audit v0.6
@@ -4525,6 +4599,9 @@ void getCurrentWebview().onDragDropEvent(async (event) => {
 
 // Watched files that changed on disk outside of Mojidori.
 void listen<string[]>("mojidori://file-changed", async (event) => {
+  // A restored document has no tab to look up yet, and dropping the event
+  // would leave it showing the old content.
+  await startupGate.opened;
   for (const path of event.payload) {
     await handleExternalChange(path);
   }
@@ -4568,7 +4645,17 @@ void (async () => {
   recentFiles = await recentOps
     .enqueue(() => loadRecentFiles())
     .catch(() => [] as string[]);
-  await restoreSession();
+  // The gate opens inside, right after the tabs appear. Opening it again is
+  // harmless and keeps the app usable if restoring failed outright.
+  await restoreSession()
+    .catch((error: unknown) => {
+      console.error("session restore failed", error);
+      if (tabs.docs.length === 0) {
+        tabs.add(makeUntitled());
+        showActive();
+      }
+    })
+    .finally(() => startupGate.open());
   // Files that triggered this launch open last so they end up focused. A
   // failure here means an OS "Open With"/CLI invocation asked Mojidori to
   // open specific files and they simply never arrive, with nothing else

@@ -46,6 +46,16 @@ Semantic Versioning compatibility guarantees.
 
 ### Fixed
 
+- Quitting from the menu or with Command+Q no longer skips the hot-exit
+  backup, which lost whatever was typed in the last two seconds. Unsaved
+  text is also backed up at least every 10 seconds during uninterrupted
+  typing, and edits made while the window closes are included.
+- Opening a file, switching tabs, or closing the window while the previous
+  session is still being restored can no longer overwrite restored text or
+  the saved session. The tab that was active last time is also restored when
+  an earlier file is missing.
+- Opening the same file twice in quick succession no longer creates two
+  tabs.
 - Auto-reload now works for files opened through a symlink, `/tmp`, a
   different letter case, or a decomposed (NFD) name on macOS (#384; found
   while investigating #280).
