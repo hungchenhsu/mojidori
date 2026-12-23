@@ -88,7 +88,7 @@ function cm6ReplaceAllWholeDoc(
   return result;
 }
 
-describe("issue #337 ASCII normalization fast path", () => {
+describe("issue #337 ASCII normalization", () => {
   it("preserves upstream replacement semantics for every ASCII code unit beside Unicode", () => {
     for (let code = 0; code < 128; code++) {
       const char = String.fromCharCode(code);
@@ -113,7 +113,7 @@ describe("issue #337 ASCII normalization fast path", () => {
   });
 });
 
-describe("issue #337 BMP unified-CJK normalization fast path", () => {
+describe("issue #337 BMP unified-CJK normalization", () => {
   it("exhaustively preserves NFKD and lowercase for the admitted block", () => {
     const chars = Array.from({ length: 0x9fff - 0x4e00 + 1 }, (_, i) => String.fromCharCode(0x4e00 + i));
     const exceptions = chars.filter((char) => char.normalize("NFKD") !== char || char.toLowerCase() !== char);
