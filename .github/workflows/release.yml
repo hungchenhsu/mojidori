@@ -132,3 +132,29 @@ jobs:
           # find once this release is published.
           uploadUpdaterJson: true
           args: ${{ matrix.args }}
+
+      # The app refuses an update whose signature doesn't name its version
+      # (requireSignedVersion in tauri.conf.json), so a release without it
+      # could never be installed as an update. Discard the draft then.
+      - name: Check that update signatures name the version
+        shell: bash
+        run: |
+          version=$(node -p 'require("./src-tauri/tauri.conf.json").version')
+          count=0
+          while IFS= read -r signature; do
+            count=$((count + 1))
+            echo "$signature"
+            # Fields of the trusted comment are separated by tabs.
+            node -e '
+              const [, file, version] = process.argv;
+              const text = Buffer.from(require("fs").readFileSync(file, "utf8"), "base64").toString();
+              const comment = text.split("\n").find((line) => line.startsWith("trusted comment: "));
+              const fields = (comment ?? "").slice("trusted comment: ".length).trim().split("\t");
+              if (!fields.includes(`version:${version}`)) {
+                console.error(`Does not name version ${version}: ${comment}`);
+                process.exit(1);
+              }
+            ' "$signature" "$version"
+          done < <(find src-tauri/target -path '*/bundle/*' -name '*.sig')
+          echo "$count signatures checked"
+          [ "$count" -gt 0 ]

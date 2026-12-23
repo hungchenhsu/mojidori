@@ -53,6 +53,11 @@ Semantic Versioning compatibility guarantees.
   (#379, #381); bordered panel fields regain a visible keyboard focus
   state (#381).
 
+### Security
+
+- The updater refuses a package whose signature doesn't name the announced
+  version, so an old release can no longer be passed off as a new one (#402).
+
 ### Fixed
 
 - Quitting from the menu or with Command+Q no longer skips the hot-exit
