@@ -2520,8 +2520,8 @@ async function runSaveFlow(doc: Doc, saveAs: boolean): Promise<SaveFlowResult> {
       // bytes themselves, so a Format-menu line-ending switch made after
       // open can't misreport as drift (see checkByteDrift's doc comment).
       // A rejected IPC call (file briefly locked/deleted) fails open
-      // inside runByteDriftGate without spending the one-per-session
-      // flag — save_document's own atomic write and fingerprint-staleness
+      // inside runByteDriftGate without setting the flag
+      // — save_document's own atomic write and fingerprint-staleness
       // check still guard the actual write.
       const proceed = await runByteDriftGate(
         doc,

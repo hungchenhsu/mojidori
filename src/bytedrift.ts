@@ -55,8 +55,7 @@ export function shouldPromptByteDrift(result: ByteDriftCheckResult): boolean {
 
 /**
  * Runs the whole byte-drift gate for one save attempt: calls
- * `checkByteDrift` at most once per doc per session (guarded by
- * `shouldCheckByteDrift`), and — only when the result actually warrants it
+ * `checkByteDrift` if `shouldCheckByteDrift` says so, and — only when the result actually warrants it
  * (`shouldPromptByteDrift`) — awaits `confirmDialog` and aborts the save on
  * a decline. Resolves `true` when the save should proceed, `false` when the
  * user declined the drift dialog.
@@ -70,10 +69,10 @@ export function shouldPromptByteDrift(result: ByteDriftCheckResult): boolean {
  * fingerprint-staleness guarantees, not a correctness check, so an IO
  * hiccup must not block the save — but deliberately does NOT spend
  * `doc.byteDriftChecked` (critic-review P3 on this feature's first
- * version, which flipped the flag before the await): the one-per-session
- * ask is only consumed by a check that actually ran to a verdict, so a
- * transient failure is retried on the next save instead of silencing the
- * dialog for the rest of the session. Declining doesn't spend it either:
+ * version, which flipped the flag before the await): the flag is
+ * only set by a check that actually ran to a verdict, so a transient
+ * failure is retried on the next save instead of silencing the dialog for
+ * the rest of the session. Declining doesn't spend it either:
  * the next save would otherwise go ahead without asking.
  */
 export async function runByteDriftGate(

@@ -950,7 +950,7 @@ const en: Messages = {
     "Nothing on disk was changed — restart Mojidori to try again.",
   "dialog.damagedFilesTitle": "Couldn't read some of Mojidori's own files",
   "dialog.damagedFilesMessage": (names) =>
-    `Some settings or tabs may be missing. Unsaved text is in untitled tabs. The unreadable files were kept in the settings folder as:\n\n${names.join("\n")}`,
+    `Some settings, tabs, or recent files may be missing. If tabs are missing, their unsaved text is in untitled tabs. The unreadable files were kept in the settings folder as:\n\n${names.join("\n")}`,
   "dialog.pendingFilesFailedTitle": "Couldn't open requested files",
   "dialog.pendingFilesFailedMessage":
     "Mojidori couldn't retrieve the file(s) it was asked to open. Use File > " +
@@ -1394,7 +1394,7 @@ const zhTW: Messages = {
     "Mojidori 無法掃描前次工作階段遺留的備份。磁碟上的內容並未受影響，重新啟動 Mojidori 即可再試一次。",
   "dialog.damagedFilesTitle": "無法讀取 Mojidori 的部分設定檔",
   "dialog.damagedFilesMessage": (names) =>
-    `部分設定或分頁可能沒有恢復，未儲存的文字會在未命名的分頁裡。無法讀取的檔案保留在設定資料夾：\n\n${names.join("\n")}`,
+    `部分設定、分頁或最近開啟的檔案可能沒有恢復。分頁沒恢復時，未儲存的文字會在未命名的分頁裡。無法讀取的檔案保留在設定資料夾：\n\n${names.join("\n")}`,
   "dialog.pendingFilesFailedTitle": "無法開啟指定的檔案",
   "dialog.pendingFilesFailedMessage":
     "Mojidori 無法取得這次啟動要求開啟的檔案，請改用「檔案 > 開啟」手動開啟。",
@@ -1848,7 +1848,7 @@ const ja: Messages = {
     "データは変更されていません。Mojidori を再起動すると再試行されます。",
   "dialog.damagedFilesTitle": "Mojidori の設定ファイルの一部を読み込めません",
   "dialog.damagedFilesMessage": (names) =>
-    `一部の設定やタブが復元されていない場合があります。未保存のテキストは「無題」のタブにあります。読み込めないファイルは設定フォルダに残してあります：\n\n${names.join("\n")}`,
+    `一部の設定、タブ、最近使ったファイルが復元されていない場合があります。タブがない場合、未保存のテキストは「無題」のタブにあります。読み込めないファイルは設定フォルダに残してあります：\n\n${names.join("\n")}`,
   "dialog.pendingFilesFailedTitle": "指定されたファイルを開けませんでした",
   "dialog.pendingFilesFailedMessage":
     "起動時に開くよう指定されたファイルを取得できませんでした。「ファイル > 開く」" +
@@ -2288,7 +2288,7 @@ const zhCN: Messages = {
     "Mojidori 无法扫描上次会话遗留的备份。磁盘上的内容未受影响，重新启动 Mojidori 即可重试。",
   "dialog.damagedFilesTitle": "无法读取 Mojidori 的部分设置文件",
   "dialog.damagedFilesMessage": (names) =>
-    `部分设置或标签页可能没有恢复，未保存的文字会在未命名的标签页里。无法读取的文件保留在设置文件夹：\n\n${names.join("\n")}`,
+    `部分设置、标签页或最近打开的文件可能没有恢复。标签页没恢复时，未保存的文字会在未命名的标签页里。无法读取的文件保留在设置文件夹：\n\n${names.join("\n")}`,
   "dialog.pendingFilesFailedTitle": "无法打开指定的文件",
   "dialog.pendingFilesFailedMessage":
     "Mojidori 无法获取本次启动要求打开的文件，请改用“文件 > 打开”手动打开。",
