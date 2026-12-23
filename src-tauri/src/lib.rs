@@ -1608,6 +1608,7 @@ pub fn run() {
             menu::sync_clear_recent_menu,
             menu::retitle_menu,
             menu::palette_commands,
+            menu::menu_shortcuts,
             take_pending_files,
             print_window,
             chunk::read_document_chunk,

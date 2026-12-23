@@ -46,6 +46,7 @@ import {
   locateLineOffset,
   openDocument,
   openfileProbePath,
+  menuShortcuts,
   paletteCommands,
   printWindow,
   readDocumentChunk,
@@ -107,6 +108,7 @@ import {
 } from "./restoredbaseline";
 import { commonLineEnding, showMixedLineEndingChoice } from "./mixedeol";
 import { showStaleFileConfirm } from "./stalefile";
+import { commandForKey } from "./shortcuts";
 import { showDetectionCard } from "./detectcard";
 import { showDocumentInfo } from "./docinfo";
 import { showFindInFiles } from "./findinfiles";
@@ -3856,9 +3858,39 @@ async function runNormalizeFlow(form: NormalizeForm): Promise<void> {
   }
 }
 
-// File shortcuts (Mod-T/O/S/W) are owned by the native menu accelerators —
-// binding them here as well would double-fire. Only tab cycling stays in
-// the WebView because Ctrl+Tab is not reliable as a menu accelerator.
+// On macOS and Linux, the native menu owns its shortcuts; binding them here
+// as well would run them twice. On Windows they never reach it from the page
+// (see shortcuts.ts). Capturing, so that the editor doesn't handle them first.
+if (navigator.userAgent.includes("Windows")) {
+  let shortcuts: [string, string][] = [];
+  void menuShortcuts().then((list) => (shortcuts = list));
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      const id = commandForKey(event, shortcuts);
+      if (id === null) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      // Holding the key down must not open or close one tab after another.
+      if (!event.repeat || id.startsWith("zoom_")) dispatchMenuCommand(id);
+    },
+    { capture: true },
+  );
+}
+
+// The web view's own menu offers to reload the page, which would drop what
+// was typed since the last backup. It is still there for text.
+window.addEventListener("contextmenu", (event) => {
+  const { target } = event;
+  const isText =
+    (target instanceof HTMLElement &&
+      (target.isContentEditable || target.matches("input, textarea"))) ||
+    getSelection()?.isCollapsed === false;
+  if (!isText) event.preventDefault();
+});
+
+// Tab cycling is handled here everywhere because Ctrl+Tab is not reliable as
+// a menu shortcut.
 window.addEventListener("keydown", (event) => {
   // An open modal swallows Ctrl+Tab (src/modal.ts); the defaultPrevented
   // check keeps any other handler that claimed it from switching tabs too.

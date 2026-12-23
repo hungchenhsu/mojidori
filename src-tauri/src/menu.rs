@@ -1,7 +1,8 @@
 //! Native application menu. One cross-platform definition: macOS gets the
 //! standard app menu plus File/Edit/Window in the system menu bar; Windows
 //! and Linux get File/Edit as a window menu. Menu accelerators own the
-//! file shortcuts (CmdOrCtrl+T/O/S/W) — the frontend must not also bind them.
+//! file shortcuts (CmdOrCtrl+T/O/S/W) — the frontend must not also bind them,
+//! except on Windows, where they don't reach the menu (src/shortcuts.ts).
 //!
 //! i18n: the menu owns its own tiny en/zh-TW/ja/zh-CN label table (`LABELS`
 //! below), separate from the frontend's `src/i18n.ts` dictionary, because
@@ -1282,6 +1283,13 @@ pub fn palette_commands(locale: String) -> Vec<PaletteCommand> {
             accelerator: accelerator(entry.0).map(str::to_string),
         })
         .collect()
+}
+
+/// Every shortcut with its menu item id, for the frontend to handle where the
+/// menu doesn't get the keys (src/shortcuts.ts).
+#[tauri::command]
+pub fn menu_shortcuts() -> &'static [(&'static str, &'static str)] {
+    ACCELERATORS
 }
 
 #[cfg(test)]

@@ -66,6 +66,9 @@ Semantic Versioning compatibility guarantees.
 
 ### Fixed
 
+- Windows: menu shortcuts such as Ctrl+S, Ctrl+T, and Ctrl+O work while the
+  text has the focus. F5 and Ctrl+R no longer reload the window, and neither
+  does its context menu on any platform.
 - Quitting from the menu or with Command+Q no longer skips the hot-exit
   backup, which lost whatever was typed in the last two seconds. Unsaved
   text is also backed up at least every 10 seconds during uninterrupted
