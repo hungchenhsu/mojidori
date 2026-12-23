@@ -60,6 +60,7 @@ import {
   syncClearRecentMenu,
   syncReadOnlyMenu,
   syncReopenClosedTabMenu,
+  takeDamagedFiles,
   takePendingFiles,
   unwatchFile,
   watchFile,
@@ -106,8 +107,8 @@ import {
   storedBaseline,
 } from "./restoredbaseline";
 import { commonLineEnding, showMixedLineEndingChoice } from "./mixedeol";
-import { commandForKey } from "./shortcuts";
 import { showStaleFileConfirm } from "./stalefile";
+import { commandForKey } from "./shortcuts";
 import { showDetectionCard } from "./detectcard";
 import { showDocumentInfo } from "./docinfo";
 import { showFindInFiles } from "./findinfiles";
@@ -277,12 +278,8 @@ function scheduleTextStatsUpdate(): void {
 // folded into computeAndShowTextStats/scheduleTextStatsUpdate so each stays
 // focused on one status-bar segment, matching how the character-inspector
 // segment above already gets its own dedicated update call rather than
-// being merged into the text-stats one it happens to share a trigger with.
-// Unlike text stats, this never needs to distinguish "selection changed"
-// from "document changed" (the audit is always whole-document, never
-// selection-scoped — see editor.ts's `suspiciousCharCountOf`), so
-// recomputing on every onCursorMoved call (which fires on both) is a
-// harmless superset rather than a precision requirement.
+// being merged into the text-stats one. Unlike text stats, the selection has
+// no part in it, so it is recomputed after edits only.
 const SUSPICIOUS_DEBOUNCE_MS = 300;
 let suspiciousCharsTimer: number | null = null;
 
@@ -317,9 +314,8 @@ function scheduleSuspiciousCharsUpdate(): void {
 // normalization [danger]). Same cost class and shape as the suspicious-
 // chars segment just above (an O(document length) whole-document walk via
 // editor.ts's `isNonNfcOf`, so it needs its own debounce and hides for
-// large-file/truncated windows) and, like that segment, always
-// whole-document rather than selection-scoped, so recomputing on every
-// onCursorMoved call is a harmless superset.
+// large-file/truncated windows) and, like that segment, recomputed after
+// edits only.
 const NORMALIZATION_DEBOUNCE_MS = 300;
 let normalizationTimer: number | null = null;
 
@@ -379,13 +375,8 @@ function computeAndShowIndent(): void {
   updateIndentInfo(detected);
 }
 
-/** Debounced entry point mirroring `scheduleTextStatsUpdate` above. Like
- *  `scheduleSuspiciousCharsUpdate`, this never needs to distinguish
- *  "selection changed" from "document changed" (indentation detection is
- *  always whole-buffer, never selection-scoped), so recomputing on every
- *  onCursorMoved call (which fires on both) is a harmless superset rather
- *  than a precision requirement — same reasoning as that function's own
- *  doc comment in editor.ts. */
+/** Debounced entry point mirroring `scheduleTextStatsUpdate` above, but
+ *  for edits only, like `scheduleSuspiciousCharsUpdate`. */
 function scheduleIndentUpdate(): void {
   if (indentTimer !== null) window.clearTimeout(indentTimer);
   indentTimer = window.setTimeout(computeAndShowIndent, INDENT_DEBOUNCE_MS);
@@ -407,14 +398,16 @@ function onCursorMoved(line: number, column: number): void {
   updateCursor(line, column);
   updateCharInspector(characterBeforeCursor(editor.snapshot()));
   scheduleTextStatsUpdate();
-  scheduleSuspiciousCharsUpdate();
-  scheduleNormalizationStatusUpdate();
-  scheduleIndentUpdate();
 }
 
 const editor = createEditor(
   document.querySelector("#editor")!,
   () => {
+    // Whole-document scans that the selection has no part in. Also for
+    // appended chunks, unlike the rest.
+    scheduleSuspiciousCharsUpdate();
+    scheduleNormalizationStatusUpdate();
+    scheduleIndentUpdate();
     const doc = tabs.active;
     // Programmatic chunk appends must not mark read-only previews dirty.
     if (doc && !doc.truncated) {
@@ -746,6 +739,11 @@ function persistSession(): void {
   });
 }
 
+/** For changes that are cheap to lose; see sessionpersist.ts. */
+function persistSessionSoon(): void {
+  if (startupGate.isOpen) sessionPersist.schedule();
+}
+
 /** Snapshot the active document's buffer and flush its pending hot-exit
  *  backup before the editor switches away. Every switch-away path —
  *  activate, newTab, cycleTab, openPath — must run this rather than
@@ -765,7 +763,7 @@ function activate(id: number): void {
   stashActive();
   tabs.setActive(id);
   showActive();
-  persistSession();
+  persistSessionSoon();
 }
 
 function newTab(): void {
@@ -780,7 +778,7 @@ function cycleTab(offset: number): void {
   stashActive();
   tabs.cycle(offset);
   showActive();
-  persistSession();
+  persistSessionSoon();
 }
 
 /** An empty, never-edited, never-saved tab that can be silently replaced. */
@@ -2514,7 +2512,7 @@ async function runSaveFlow(doc: Doc, saveAs: boolean): Promise<SaveFlowResult> {
     // expectedFingerprint just above, not folded into
     // shouldCheckByteDrift's own input since it's the same condition this
     // codebase already treats as inline, not a named gate (see
-    // bytedrift.ts's doc comment). Runs — and shows its one-time,
+    // bytedrift.ts's doc comment). Runs — and shows its
     // informed-consent dialog — before both the lossy-encode and stale-
     // fingerprint gates below, so the user learns about a silent legacy-
     // byte canonicalization before either of those retries could also
@@ -2524,8 +2522,8 @@ async function runSaveFlow(doc: Doc, saveAs: boolean): Promise<SaveFlowResult> {
       // bytes themselves, so a Format-menu line-ending switch made after
       // open can't misreport as drift (see checkByteDrift's doc comment).
       // A rejected IPC call (file briefly locked/deleted) fails open
-      // inside runByteDriftGate without spending the one-per-session
-      // flag — save_document's own atomic write and fingerprint-staleness
+      // inside runByteDriftGate without setting the flag
+      // — save_document's own atomic write and fingerprint-staleness
       // check still guard the actual write.
       const proceed = await runByteDriftGate(
         doc,
@@ -4595,6 +4593,16 @@ async function restoreFromBackup(
   return doc;
 }
 
+/** Say which of the app's own files could not be read at startup. */
+async function reportDamagedFiles(): Promise<void> {
+  const names = await takeDamagedFiles();
+  if (names.length === 0) return;
+  await messageDialog(t("dialog.damagedFilesMessage", names), {
+    title: t("dialog.damagedFilesTitle"),
+    kind: "warning",
+  });
+}
+
 /** Reopen the files from the previous session; missing files are skipped. */
 async function restoreSession(): Promise<void> {
   const session = await loadSession().catch(() => null);
@@ -4829,6 +4837,7 @@ void (async () => {
       }
     })
     .finally(() => startupGate.open());
+  void reportDamagedFiles().catch(() => {});
   // Files that triggered this launch open last so they end up focused. A
   // failure here means an OS "Open With"/CLI invocation asked Mojidori to
   // open specific files and they simply never arrive, with nothing else

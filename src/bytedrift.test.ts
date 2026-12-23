@@ -85,9 +85,11 @@ describe("runByteDriftGate", () => {
 
     expect(proceed).toBe(false);
     expect(confirmDialog).toHaveBeenCalledTimes(1);
-    // The doc is still marked checked even though the save was cancelled —
-    // this was still the one-time ask, and re-asking on the user's very
-    // next retry would defeat the point of a *one-time* dialog.
+    // The user said no: the next save has to ask again, not go ahead.
+    expect(await runByteDriftGate(doc, checkByteDrift, confirmDialog)).toBe(false);
+    expect(confirmDialog).toHaveBeenCalledTimes(2);
+    confirmDialog.mockResolvedValue(true);
+    expect(await runByteDriftGate(doc, checkByteDrift, confirmDialog)).toBe(true);
     expect(doc.byteDriftChecked).toBe(true);
   });
 
