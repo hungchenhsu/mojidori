@@ -1329,8 +1329,11 @@ mod tests {
         for (index, _) in source.match_indices(needle) {
             let rest = &source[index + needle.len()..];
             let id = &rest[..rest.find('"').expect("closing quote")];
+            // Only macOS binds Quit, but this reads the source of every
+            // platform.
+            let bound_elsewhere = id == "quit" && cfg!(not(target_os = "macos"));
             assert!(
-                accelerator(id).is_some(),
+                accelerator(id).is_some() || bound_elsewhere,
                 "accel({id:?}) has no ACCELERATORS entry"
             );
             found += 1;

@@ -459,7 +459,9 @@ Three independent reviews of the Rust core and the main frontend modules.
   `terminate:` and bypass the close handler (tao offers no hook), so they
   rely on the maximum wait. Native acceptance pending, on macOS and Windows:
   type and quit within two seconds, then relaunch; the same with the window
-  minimized or hidden, and with an open/save dialog showing.
+  minimized or hidden, and with an open/save dialog showing; and a failed
+  backup (config folder made read-only): the dialog appears once, and
+  cancelling it keeps the app open.
 
 ## Explicit non-goals
 
