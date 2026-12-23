@@ -1,6 +1,7 @@
 // Typed wrappers around the Rust core's Tauri commands. All disk I/O goes
 // through here; the frontend never touches raw bytes.
 import { invoke } from "@tauri-apps/api/core";
+import { within } from "./within";
 
 export interface OpenedDocument {
   path: string;
@@ -653,11 +654,18 @@ export function takePendingFiles(): Promise<string[]> {
   return invoke<string[]>("take_pending_files");
 }
 
-/** Tell the core that a requested quit is waiting for the user, so asking
- *  again later isn't mistaken for a frontend that stopped responding (see
+/** Tell the core that a requested quit is being worked on, so asking again later isn't mistaken for a frontend that stopped responding (see
  *  src-tauri/src/quit.rs). */
 export function quitAnswered(): Promise<void> {
   return invoke("quit_answered");
+}
+
+/** Resolves once no save, conversion, or other write is running in the
+ *  core; false if that took too long. The core gives up after 30 seconds.
+ *  The limit here covers the case that it never gets to run the command,
+ *  because writes to a dead volume occupy every worker thread. */
+export function waitForWrites(): Promise<boolean> {
+  return within(invoke<boolean>("wait_for_writes"), 35_000, false);
 }
 
 export function saveBackup(name: string, content: string): Promise<void> {

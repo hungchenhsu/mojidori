@@ -322,7 +322,7 @@ fn run_convert_loop(
 ///    rather than an error (PR #328's third round), since the conversion
 ///    itself already landed. Just fed by a temp file filled incrementally
 ///    instead of from one in-memory buffer.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn stream_convert_file(
     path: String,
     source_encoding: String,
@@ -330,6 +330,7 @@ pub fn stream_convert_file(
     target_with_bom: bool,
     allow_lossy: bool,
 ) -> Result<StreamConvertReport, String> {
+    let _writing = crate::pending_writes::begin();
     let source_enc = Encoding::for_label(source_encoding.as_bytes())
         .ok_or_else(|| format!("Unknown encoding label: {source_encoding}"))?;
     let target_enc = Encoding::for_label(target_encoding.as_bytes())

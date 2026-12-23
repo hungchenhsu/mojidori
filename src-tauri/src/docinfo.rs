@@ -74,7 +74,7 @@ fn modified_ms_from(modified: std::time::SystemTime) -> i64 {
 /// "Size" and "Modified" rows). Encoding-agnostic — unlike
 /// `line_ending_distribution` below, there is no raw-byte scanning here at
 /// all, so no UTF-16 exclusion applies.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn document_metadata(path: String) -> Result<DocumentMetadata, String> {
     let meta = std::fs::metadata(&path).map_err(|e| format!("Failed to read {path}: {e}"))?;
     let modified = meta
@@ -97,7 +97,7 @@ pub fn document_metadata(path: String) -> Result<DocumentMetadata, String> {
 /// same-size external rewrite could alias onto an unrelated file version
 /// under that comparison. `Fingerprint` carries full mtime precision plus,
 /// on Unix, inode identity, so it can't.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn document_fingerprint(path: String) -> Result<Fingerprint, String> {
     Fingerprint::from_path(std::path::Path::new(&path))
         .map_err(|e| format!("Failed to read {path}: {e}"))
@@ -246,7 +246,7 @@ fn tally_line_endings(
 /// of the three line-terminator styles `linebreak.rs` recognizes it
 /// contains. See [`tally_line_endings`] for the actual scan; this command
 /// is just that plus opening the file and rejecting UTF-16 up front.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn line_ending_distribution(
     path: String,
     encoding: String,
@@ -343,7 +343,7 @@ pub struct DocumentInfoSnapshot {
 ///     { reason: "utf16" }` when `encoding` names UTF-16, or `Error` when
 ///     `encoding` isn't a recognized label at all — both are about the
 ///     label string itself, not anything read from disk.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn document_info_snapshot(
     path: String,
     extension_encoding: Option<String>,

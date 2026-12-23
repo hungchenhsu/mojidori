@@ -26,6 +26,7 @@ mod migrate;
 mod mojibake;
 mod normalize;
 mod openfile_probe;
+mod pending_writes;
 mod prefs;
 mod quit;
 mod recent;
@@ -328,7 +329,7 @@ pub struct SaveResult {
 /// stale, but the read itself stays bounded by `take` regardless of what
 /// the file has become by the time it runs — an accepted race, not a
 /// correctness guarantee for a file mutated mid-open.
-#[tauri::command]
+#[tauri::command(async)]
 fn open_document(
     path: String,
     encoding: Option<String>,
@@ -599,7 +600,7 @@ pub(crate) fn build_detection_explanation(
 /// path-based `std::fs::metadata` call before the open — the same
 /// single-open discipline `document_info_snapshot` (`docinfo.rs`, issue
 /// #254) generalizes to all three Document Info sections at once.
-#[tauri::command]
+#[tauri::command(async)]
 fn explain_detection(
     path: String,
     extension_encoding: Option<String>,
@@ -1212,6 +1213,7 @@ pub(crate) fn finish_atomic_commit(
 pub(crate) fn atomic_write(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<CommitOutcome> {
     use std::io::Write;
 
+    let _writing = pending_writes::begin();
     let dir = path.parent().unwrap_or_else(|| std::path::Path::new("."));
     let file_name = path
         .file_name()
@@ -1275,7 +1277,7 @@ pub(crate) fn atomic_write(path: &std::path::Path, bytes: &[u8]) -> std::io::Res
 // command in this file, whose shape is dictated by the frontend's IPC call
 // (src/ipc.ts `saveDocument`), not by ordinary Rust API ergonomics.
 #[allow(clippy::too_many_arguments)]
-#[tauri::command]
+#[tauri::command(async)]
 fn save_document(
     path: String,
     content: String,
@@ -1286,6 +1288,9 @@ fn save_document(
     expected_fingerprint: Option<Fingerprint>,
     force: bool,
 ) -> Result<SaveResult, String> {
+    // From the start, not only while `atomic_write` runs: encoding a large
+    // document takes time too.
+    let _writing = pending_writes::begin();
     let text = encoding::apply_line_ending(&content, &line_ending);
     let (bytes, unmappable) = encoding::encode(&text, &encoding, with_bom)?;
     if unmappable && !allow_lossy {
@@ -1567,6 +1572,14 @@ pub fn run() {
             }
             let _ = app.emit("mojidori://menu", event.id().0.as_str());
         })
+        // Commands that touch the disk or walk a whole document are
+        // `command(async)`: a plain one runs on the main thread, where a slow
+        // disk or a large file freezes the window. The frontend orders calls
+        // that depend on each other by awaiting them. `watch_file` and
+        // `unwatch_file` stay plain, because nobody awaits them and their
+        // order matters. Commands that write hold a `pending_writes` guard,
+        // so quitting waits for them. They block one of the runtime's worker
+        // threads (one per core) while they run.
         .invoke_handler(tauri::generate_handler![
             open_document,
             explain_detection,
@@ -1584,6 +1597,7 @@ pub fn run() {
             prefs::save_preferences,
             menu::sync_theme_menu,
             quit::quit_answered,
+            pending_writes::wait_for_writes,
             menu::sync_read_only_menu,
             menu::sync_reopen_closed_tab_menu,
             menu::sync_clear_recent_menu,
@@ -1649,6 +1663,9 @@ pub fn run() {
                     _app.state::<PendingFiles>().0.lock().unwrap().extend(paths);
                     let _ = _app.emit("mojidori://open-files", ());
                 }
+            }
+            if let tauri::RunEvent::Exit = _event {
+                pending_writes::finish_before_exit();
             }
             // Best-effort cleanup of this run's single-instance socket, if
             // this process was ever the primary (a no-op otherwise) — the

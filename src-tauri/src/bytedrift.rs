@@ -167,7 +167,7 @@ pub fn detect_byte_drift(
 
 /// IPC entry point (src/ipc.ts's `checkByteDrift`), called at most once per
 /// document per session, right before its first save -- see the module doc.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn check_byte_drift(
     path: String,
     encoding: String,

@@ -1029,6 +1029,8 @@ pub fn execute_batch_conversion<R: Runtime>(
     with_bom: bool,
     line_ending: String,
 ) -> Result<Vec<BatchConvertResult>, String> {
+    // For all files, so quitting doesn't stop between two of them.
+    let _writing = crate::pending_writes::begin();
     execute_with_extensions(
         paths,
         target_encoding,

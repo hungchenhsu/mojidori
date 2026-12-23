@@ -99,7 +99,7 @@ fn align_for_label<'a>(sample: &'a [u8], label: &str) -> &'a [u8] {
 /// `encoding::decode_with`, which rejects an unknown label with `Err`
 /// before either side is reported back -- there is no partial result. See
 /// `align_for_label` for the UTF-16 sample-alignment handling (issue #61).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn preview_two_encodings(
     path: String,
     encoding_a: String,

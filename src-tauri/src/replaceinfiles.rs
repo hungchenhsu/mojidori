@@ -1067,6 +1067,8 @@ pub fn execute_replace_in_folder<R: Runtime>(
     replacement: String,
     allow_lossy: bool,
 ) -> Result<Vec<ReplaceExecuteEntry>, String> {
+    // For all files, so quitting doesn't stop between two of them.
+    let _writing = crate::pending_writes::begin();
     let extension_encodings = crate::prefs::current(&app).extension_encodings;
     execute_replace_in_folder_with_extensions(
         files,

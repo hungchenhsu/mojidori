@@ -699,7 +699,7 @@ fn verify_unchanged(path: &Path, original: &Fingerprint) -> Result<(), String> {
 /// (BOM must match the *specific* requested encoding, not just look like
 /// some BOM) applied at streaming granularity instead of to a whole
 /// in-memory buffer.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn stream_replace_in_file(
     path: String,
     search: String,
@@ -707,6 +707,7 @@ pub fn stream_replace_in_file(
     encoding: String,
     case_sensitive: bool,
 ) -> Result<StreamReplaceReport, String> {
+    let _writing = crate::pending_writes::begin();
     if search.is_empty() {
         return Err("Search text must not be empty".to_string());
     }

@@ -55,7 +55,7 @@ pub fn format_hex_dump(bytes: &[u8]) -> String {
 /// Read up to `min(max_bytes, MAX_HEX_BYTES)` bytes from the start of `path`
 /// and format them as a hex dump. `total_size` reports the full file size so
 /// the UI can show "first N of M".
-#[tauri::command]
+#[tauri::command(async)]
 pub fn read_hex_dump(path: String, max_bytes: usize) -> Result<HexDumpResult, String> {
     let cap = max_bytes.min(MAX_HEX_BYTES);
     let total_size = std::fs::metadata(&path)

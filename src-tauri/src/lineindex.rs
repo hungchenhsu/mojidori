@@ -105,7 +105,7 @@ fn read_chunk(file: &mut std::fs::File, buf: &mut [u8]) -> std::io::Result<usize
 /// byte offset every `CHECKPOINT_INTERVAL` lines. `encoding` is the
 /// document's already-detected encoding (the frontend passes `doc.encoding`
 /// ) — used only to reject UTF-16 up front; the scan itself never decodes.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn build_line_index(path: String, encoding: String) -> Result<LineIndexReport, String> {
     reject_utf16(&encoding, "Line index")?;
 
@@ -208,7 +208,7 @@ pub struct LocatedOffset {
 /// matching the file — including a same-size overwrite the frontend's
 /// size check cannot see — the walk is refused as stale instead of
 /// resolving line numbers against a byte topology that no longer exists.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn locate_line_offset(
     path: String,
     target_line: u64,

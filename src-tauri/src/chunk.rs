@@ -147,7 +147,7 @@ fn read_up_to(file: &mut std::fs::File, buf: &mut [u8]) -> std::io::Result<usize
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn read_document_chunk(
     path: String,
     offset: u64,
@@ -304,7 +304,7 @@ pub fn read_document_chunk(
 /// large-file window backward. `end` must be line-aligned, which holds for
 /// every window start this app produces. The returned `offset` is the
 /// line-aligned start of the chunk; `next_offset` echoes `end`.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn read_document_chunk_before(
     path: String,
     end: u64,
