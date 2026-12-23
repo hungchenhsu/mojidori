@@ -1798,7 +1798,7 @@ mod tests {
     /// regression test in `lib.rs` (issue #113) and `fsguard.rs`'s own
     /// `from_file_detects_external_rename_over_same_path` test. A real
     /// rename (not an in-place overwrite) matches the issue's own
-    /// reproduction ("另一個 process 以 atomic replace 寫入新版本") and also
+    /// reproduction ("another process writes a new version by atomic replace") and also
     /// exercises the Unix inode-identity discriminator, not just size.
     #[test]
     fn external_write_after_read_is_not_clobbered() {

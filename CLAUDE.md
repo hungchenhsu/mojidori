@@ -12,6 +12,22 @@ this file wins and the overlay gets updated. The recurring version-cycle
 close-out workflow lives in the `release-cycle` skill
 (`.claude/skills/release-cycle/SKILL.md`).
 
+## Language
+
+Everything committed to this repository or posted on its GitHub pages is in
+English: code, comments, documentation, commit messages, branch names, PR
+titles and descriptions, review replies, issues, and release notes. For this
+repository, this rule overrides personal agent defaults. The exceptions are:
+
+- `README.<locale>.md` translations, which change in the same PR as
+  `README.md` (outside contributors may leave this to the maintainer);
+- the app's own UI strings (`src/i18n.ts`, `src/editor-phrases.ts`,
+  `src-tauri/src/menu.rs`), in every supported language;
+- test fixtures and examples that need non-English text.
+
+History before 2026-12-23 is partly in Traditional Chinese and stays as it is.
+How an agent talks to the person it works for is not covered by this rule.
+
 ## Commands
 
 Dev/build/test commands are the standard `package.json` scripts
@@ -23,7 +39,7 @@ command — `tauri::generate_context!` requires `dist/` to exist.
 
 ## Definition of done
 
-A change is complete only when all of these pass locally:
+A change is complete only when all of these pass, locally or on GitHub CI:
 
 1. `npm run build` (tsc strict + vite) and `npm test` (vitest)
 2. In `src-tauri`: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`
@@ -41,8 +57,13 @@ A change is complete only when all of these pass locally:
   shows only the main checkout. The worktree pitfall that motivates this
   is recorded in the judgment overlay's known dead ends.
 - One ROADMAP item (or one coherent fix) per PR.
-- Commit messages and PR titles in Traditional Chinese (zh-TW); code,
-  comments, and docs in English.
+- Commit messages and PR titles use Conventional Commits in English:
+  `type(scope): description`.
+- Prefer GitHub CI for the full checks: open a PR (a draft is fine; CI does
+  not run on a branch without one) and read the results there. Run single,
+  targeted tests locally while developing.
+- This is a public repository: never commit secrets, personal data, or
+  business information.
 
 ## Hard constraints
 

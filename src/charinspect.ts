@@ -24,8 +24,8 @@ export interface CharInspectModel {
 /**
  * Pure formatter: assemble the popup's rows from already-fetched byte
  * results. `target` is `null` when the document's current save encoding is
- * UTF-8 (the UTF-8 row already covers it — see spec point 3, "目前儲存編碼
- * bytes（若非 UTF-8）"), otherwise the `{encoding} Bytes` row shows either
+ * UTF-8 (the UTF-8 row already covers it — see spec point 3, "bytes in the current
+ * save encoding, if not UTF-8"), otherwise the `{encoding} Bytes` row shows either
  * the hex bytes or, when unrepresentable, a "cannot be represented" message
  * in place of bytes (never encoding_rs's own HTML-entity fallback — see
  * src-tauri/src/charinspect.rs's module doc comment).

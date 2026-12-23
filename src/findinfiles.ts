@@ -538,7 +538,7 @@ export function showFindInFiles(
   // Renders the post-execute outcome: a one-line success headline (reusing
   // `status`, exactly like batchconvert.ts's renderResults reuses
   // `.batchconvert-status`), the failure classification below it, and
-  // clears the consumed preview ("執行後清預覽").
+  // clears the consumed preview ("clear the preview after running").
   const renderReplaceResults = (results: ReplaceExecuteEntry[]): void => {
     const resultSummary = summarizeReplaceResults(results);
     const failedCount = resultSummary.failedGroups.reduce(
@@ -565,7 +565,7 @@ export function showFindInFiles(
   };
 
   // Silently refreshes the plain match list from the current query after a
-  // successful execute ("重跑搜尋刷新結果") — deliberately bypasses
+  // successful execute ("rerun the search to refresh results") — deliberately bypasses
   // runSearch's own status-line/searching bookkeeping so it never
   // clobbers the result headline renderReplaceResults just wrote. A
   // best-effort background refresh: a failure here is swallowed rather

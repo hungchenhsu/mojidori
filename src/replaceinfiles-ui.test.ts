@@ -181,7 +181,7 @@ describe("selectionTotals", () => {
   });
 });
 
-// The task's required "勾選集轉換排除 skipped" pure function.
+// The task's required "exclude skipped files from the checked set" pure function.
 describe("selectedReplaceTargets", () => {
   it("converts every checked, non-skipped entry to a {path, expectedFingerprint} target", () => {
     const entries = [
@@ -234,7 +234,7 @@ describe("selectedReplaceTargets", () => {
   });
 });
 
-// The task's required "確認訊息組字含 lossy 警語" pure function — the core
+// The task's required "confirmation text includes the lossy warning" pure function — the core
 // quality axis of this whole feature (destructive multi-file write, and the
 // wording must not gloss over what a lossy write actually does: encoding_rs
 // substitutes a literal HTML numeric character reference, never fails
@@ -272,7 +272,7 @@ describe("buildReplaceConfirmMessage", () => {
   });
 });
 
-// The task's required "結果摘要分類" pure function.
+// The task's required "result summary categories" pure function.
 describe("summarizeReplaceResults", () => {
   it("tallies ok entries into okCount/totalReplacements and reports no failed groups", () => {
     const summary = summarizeReplaceResults([

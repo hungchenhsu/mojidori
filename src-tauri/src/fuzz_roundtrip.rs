@@ -872,7 +872,7 @@ mod tests {
         }
     }
 
-    /// The "混行尾" (mixed line endings) case the generator brief calls
+    /// The mixed line endings case the generator brief calls
     /// out explicitly: build content whose *raw* endings mix CRLF, a lone
     /// CR, and LF before normalization (exercising `detect_line_ending`'s
     /// actual "Mixed" classification), confirm `normalize_to_lf` collapses

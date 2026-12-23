@@ -1,8 +1,6 @@
 # Mojidori
 
-> **Mojidori** (文字鳥, "letter bird") is the official product name, chosen
-> 2026-07-23 after using "Plume" as a working codename during early
-> development.
+[繁體中文](README.zh-TW.md)
 
 A fast, lightweight, open-source text editor. Mac-first, cross-platform, encoding-first.
 
@@ -12,7 +10,7 @@ A fast, lightweight, open-source text editor. Mac-first, cross-platform, encodin
 
 Opening a text file should be instant. Legacy encodings should just work. And the app should feel native on your platform — not like something ported from somewhere else.
 
-Mojidori is built around three promises:
+The name means "letter bird" (文字鳥). Mojidori is built around three promises:
 
 - **Instant.** Cold start to editing in well under a second. Opening a text file is faster than launching an IDE.
 - **Encoding-first.** Reliable detection and explicit, lossless conversion for UTF-8 (with or without BOM), UTF-16, Big5, Shift_JIS, GB18030 and more. No mojibake, no silent corruption. Line endings (LF, CRLF, and mixed) are detected, displayed, and convertible.
@@ -24,7 +22,7 @@ Anyone who needs a dependable everyday editor for text files, logs, CSV exports,
 
 ## Status
 
-🚧 **Pre-1.0, alpha, actively developed.** Several feature cycles beyond the original MVP have shipped. See [ROADMAP.md](ROADMAP.md) for the full history and explicit non-goals, and [Install](#install) below for build status (unsigned, no auto-update yet).
+🚧 **Pre-1.0, alpha, actively developed.** Several feature cycles beyond the original MVP have shipped. See [ROADMAP.md](ROADMAP.md) for what's next and the explicit non-goals, and [Install](#install) below for the current builds.
 
 What's there today:
 
@@ -61,12 +59,10 @@ Mojidori ships as pre-release builds on [GitHub Releases](https://github.com/hun
 
 Download the build for your platform from the latest release's Assets — macOS: `.dmg` (pick `aarch64` for Apple Silicon or `x64` for Intel); Windows: `.msi` or `.exe`. To build from source instead, see [Development](#development) below.
 
-Builds are not code-signed or notarized, so the OS will warn you the first time you open one:
+- **macOS:** builds are signed and notarized, so they open normally.
+- **Windows:** builds are not code-signed yet, so SmartScreen shows "Windows protected your PC". Click **More info**, then **Run anyway**.
 
-- **macOS:** a plain double-click is blocked by Gatekeeper. Right-click (or Control-click) the app and choose **Open**, then confirm in the dialog that follows — or, if that option isn't offered, go to **System Settings → Privacy & Security** and click **Open Anyway**. Only needed once per build.
-- **Windows:** SmartScreen will show "Windows protected your PC." Click **More info**, then **Run anyway**.
-
-Signing and auto-update are on the roadmap.
+Mojidori checks for updates at startup and through **Check for Updates…** in the menu, and installs one only after you confirm. It sends no telemetry.
 
 ## Development
 
@@ -88,7 +84,7 @@ cd src-tauri && cargo test   # Rust core tests
 
 ## Contributing
 
-Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Please read the licensing policy there before submitting code.
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Please read the licensing policy there before submitting code. Report security issues privately, as described in [SECURITY.md](SECURITY.md).
 
 ## License
 

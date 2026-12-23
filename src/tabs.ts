@@ -517,7 +517,7 @@ export class TabStore {
    *  on release. A right-click still arms this (so releasing without
    *  moving still selects, matching the pre-drag mousedown behavior), but
    *  `primaryButton` stops onTabPointerMove from ever promoting it to an
-   *  actual drag — see requirement "中鍵/右鍵不拖". A middle-click does not
+   *  actual drag — see requirement "middle and right clicks do not drag". A middle-click does not
    *  arm at all: it closes the tab (render()'s mousedown/mouseup pair)
    *  without first activating it.
    *
