@@ -19,7 +19,7 @@ always** (judgment overlay §3).
 - `CHANGELOG.md`: move the `Unreleased` entries under a new dated heading
   (`[vX.Y.Z-alpha.N] - YYYY-MM-DD`).
 - ROADMAP.md: move the completed cycle's item-level record to
-  `docs/archive/roadmap-completed-cycles.md`, leaving a summary line.
+  `docs/archive/roadmap-completed-cycles.md`.
 - DIRECTION.md §2 current-state entry updated in the same PR
   (docs discipline, DIRECTION.md §7).
 - Judgment overlay: write back the cycle's lessons and dead ends.
@@ -48,6 +48,6 @@ necessary is in the judgment overlay's known dead ends.
 ## 4. Session handoff
 
 Write or update the cycle handoff memory in the auto-memory directory:
-delivered PRs + tag, findings-only deliverables, new issues filed, and
-the pending-user checklist. New sessions start from that file
+delivered PRs + tag, findings-only deliverables, and the pending-user
+checklist. New sessions start from that file
 (DIRECTION.md §8).

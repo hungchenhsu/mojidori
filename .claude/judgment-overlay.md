@@ -49,8 +49,9 @@ note in CLAUDE.md first.
 
 - **Allowed directly (Green):** code and tests under `src/` and `src-tauri/` on a
   feature branch; ROADMAP.md checkboxes; lessons in this file.
-- **Propose first (Yellow):** ARCHITECTURE.md; any new runtime dependency; the directional parts of DIRECTION.md (decision gates, phase
-  plan, scenario playbook, handoff protocol). Promoting a backlog item into
+- **Propose first (Yellow):** ARCHITECTURE.md; any new runtime dependency; the
+  directional parts of DIRECTION.md (decision gates, phase plan, scenario
+  playbook, handoff protocol). Promoting a backlog item into
   ROADMAP.md needs the user's sign-off.
 - **Ask every time (Red):** publishing a release or deleting a tag; changing the
   repository's visibility (public since 2026-07-15 by user decision).
@@ -65,8 +66,9 @@ note in CLAUDE.md first.
 - Repo-specific operating rules and dead ends: this file.
 - Session state and personal preferences: the auto-memory directory
   (`MEMORY.md` is its index).
-- Technical debt and known defects: GitHub issues. There is no separate
-  register.
+- Defects found along the way: fix them, in their own pull request if they
+  don't belong to the current one. Open an issue only for what is blocked by
+  another project or needs the user's decision, and tell the user about it.
 
 ### Known dead ends (read before starting)
 

@@ -1,8 +1,8 @@
 # Retained-handle rename probe (#280)
 
 This headless integration probe tests an alternative to pairing unrelated
-`notify` events by arrival order. It does not change application behavior,
-and #280 remains open.
+`notify` events by arrival order. It does not change application behavior;
+"What was built" below describes what does.
 
 **Conclusion: do not adopt a continuously retained handle as the cross-platform
 fix.** On the Windows CI filesystem, even a metadata-only handle prevents an
