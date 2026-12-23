@@ -635,8 +635,9 @@ function matchNormalizedChar(
  * making the reason explicit rather than incidental.
  *
  * Cost: O(range length x query length) in the worst case, with one
- * `String.prototype.normalize` call per distinct character. Highly repetitive text with a long query is the bad shape (200k repeats
- * of one character with a 2000-character query takes ~2s). This is CM6's
+ * `String.prototype.normalize` call per distinct character. Highly
+ * repetitive text with a long query is the bad shape (200k repeats of one
+ * character with a 2000-character query takes ~2s). This is CM6's
  * own asymptotic behavior — its whole-document Replace All pays the same
  * on the same input — and this module is additionally bounded by the
  * selection rather than the document, but it does run synchronously on the
