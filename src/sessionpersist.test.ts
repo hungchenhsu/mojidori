@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSessionPersister } from "./sessionpersist";
 
 /** A promise whose resolve is triggered from the outside (mirrors
@@ -101,5 +101,57 @@ describe("createSessionPersister", () => {
 
     await expect(persister.persist()).rejects.toThrow("disk full");
     await expect(persister.persist()).resolves.toBeUndefined();
+  });
+});
+
+describe("schedule", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  function setUp() {
+    let value = 0;
+    const save = vi.fn((_session: number) => Promise.resolve());
+    const persister = createSessionPersister<number>({
+      collect: () => value,
+      save,
+      scheduleMs: 1000,
+    });
+    return { save, persister, set: (v: number) => (value = v) };
+  }
+
+  it("writes once for calls in quick succession, with the latest state", async () => {
+    const { save, persister, set } = setUp();
+    for (const v of [1, 2, 3]) {
+      set(v);
+      persister.schedule();
+      await vi.advanceTimersByTimeAsync(300);
+    }
+    expect(save).not.toHaveBeenCalled();
+    set(4);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(save.mock.calls).toEqual([[4]]);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("is covered by a persist() in the meantime, and works again after it", async () => {
+    const { save, persister } = setUp();
+    persister.schedule();
+    await persister.persist();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(save).toHaveBeenCalledTimes(1);
+    persister.schedule();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it("survives a failed write", async () => {
+    const { save, persister } = setUp();
+    save.mockRejectedValueOnce(new Error("disk full"));
+    persister.schedule();
+    await vi.advanceTimersByTimeAsync(1000);
+    persister.schedule();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(save).toHaveBeenCalledTimes(2);
   });
 });

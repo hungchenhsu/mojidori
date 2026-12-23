@@ -39,6 +39,8 @@ Semantic Versioning compatibility guarantees.
 - Opening, saving, and converting files no longer freezes the window while
   the disk is busy, and large UTF-8 files open faster.
 - Replace in Selection is faster for text that isn't plain ASCII (#337).
+- Switching tabs no longer writes to the disk each time, and moving the
+  cursor in a large file no longer scans the whole file again.
 
 ### Accessibility
 
@@ -75,9 +77,11 @@ Semantic Versioning compatibility guarantees.
   unreadable bytes would be replaced for good.
 - After a relaunch, saving a restored tab notices that another program
   changed or removed the file meanwhile, instead of overwriting it.
-- When another program renames an open file within its folder, the tab
-  follows it. Before, the file no longer reloaded, and saving could create
-  it again under the old name (#280).
+- A damaged settings, session, or recent-files list is kept under another
+  name instead of being overwritten, and a message says so.
+- A backup folder that can't be read is reported instead of looking empty.
+- Cancelling the warning about bytes that a save would change no longer
+  turns the warning off for the next save.
 - Opening the same file twice in quick succession no longer creates two
   tabs.
 - Batch Conversion and Replace in Files no longer rewrite binary files that
