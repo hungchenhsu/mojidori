@@ -2085,8 +2085,16 @@ async function handleExternalChange(path: string): Promise<void> {
   }
   if (renamed !== null && !tabs.findByPath(renamed)) {
     followRename(doc, path, renamed);
-    // It may have been edited as well.
-    await handleExternalChange(renamed);
+    // It may have been edited as well. If not, asking to reload would only
+    // put unsaved text at risk.
+    const fingerprint = await documentFingerprint(renamed).catch(() => null);
+    if (
+      fingerprint === null ||
+      !doc.fingerprint ||
+      !fingerprintsEqual(doc.fingerprint, fingerprint)
+    ) {
+      await handleExternalChange(renamed);
+    }
     return;
   }
   const now = Date.now();

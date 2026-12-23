@@ -15,21 +15,23 @@ pub(crate) struct Identity {
     volume: u64,
     index: u64,
     /// Some file systems use an index again as soon as it is free.
-    created: Option<SystemTime>,
+    created: SystemTime,
 }
 
-/// None for anything but a regular file. A symlink has its own name, which
+/// None for anything but a regular file, and where the file system doesn't
+/// tell enough to be sure (network drives, older Linux ones). A symlink has its own name, which
 /// says nothing about that of the file it leads to.
 pub(crate) fn identify(path: &Path) -> Option<Identity> {
     let meta = std::fs::symlink_metadata(path).ok()?;
     if !meta.is_file() {
         return None;
     }
+    let created = meta.created().ok()?;
     let (volume, index) = volume_and_index(path, &meta)?;
-    Some(Identity {
+    (index != 0).then_some(Identity {
         volume,
         index,
-        created: meta.created().ok(),
+        created,
     })
 }
 
@@ -41,6 +43,8 @@ fn volume_and_index(_: &Path, meta: &std::fs::Metadata) -> Option<(u64, u64)> {
 
 #[cfg(windows)]
 fn volume_and_index(path: &Path, _: &std::fs::Metadata) -> Option<(u64, u64)> {
+    // Not the 128-bit id that the probe recommends: only ReFS needs it, and
+    // there the creation date and the search for a single match remain.
     let info = crate::filemeta::windows::information(path)?;
     Some((info.volume.into(), info.index))
 }
@@ -50,11 +54,12 @@ fn volume_and_index(_: &Path, _: &std::fs::Metadata) -> Option<(u64, u64)> {
     None
 }
 
-/// Names for a copy that is about to be replaced or thrown away. Following a
-/// document there would be wrong.
+/// Names for an old version, whose place a new file is about to take, maybe
+/// much later (`app.log.1`, `a.txt~`, `data.csv.prev`). Following a document
+/// there would be wrong.
 fn is_put_aside(old_name: &str, new_name: &str) -> bool {
     (new_name.starts_with('.') && !old_name.starts_with('.'))
-        || new_name.ends_with('~')
+        || new_name.starts_with(old_name)
         || new_name
             .rsplit_once('.')
             .is_some_and(|(_, extension)| ["bak", "old", "orig", "tmp"].contains(&extension))
@@ -74,7 +79,7 @@ pub(crate) fn find(path: &Path, identity: Identity) -> Option<PathBuf> {
         // the file on Windows.
         let same_date = entry
             .metadata()
-            .is_ok_and(|meta| meta.created().ok() == identity.created);
+            .is_ok_and(|meta| meta.created().is_ok_and(|date| date == identity.created));
         if !same_date || identify(&entry.path()) != Some(identity) {
             continue;
         }
@@ -127,7 +132,7 @@ mod tests {
         let old = dir.join("a.txt");
         std::fs::write(&old, "x").unwrap();
         let identity = identify(&old).unwrap();
-        for name in ["a.txt~", "a.txt.bak", ".a.txt", "a.old"] {
+        for name in ["a.txt~", "a.txt.1", ".a.txt", "a.old"] {
             let new = dir.join(name);
             std::fs::rename(&old, &new).unwrap();
             assert_eq!(find(&old, identity), None, "{name}");

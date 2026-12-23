@@ -109,7 +109,7 @@ pub fn init<R: Runtime>(app: AppHandle<R>) -> notify::Result<WatcherState> {
                 report_paths(&aliases, path, &mut paths);
             }
         }
-        update_identities(&mut callback_identities.lock().unwrap(), &paths);
+        update_identities(&callback_identities, &paths);
         if !paths.is_empty() {
             let _ = app.emit("mojidori://file-changed", paths);
         }
@@ -123,12 +123,17 @@ pub fn init<R: Runtime>(app: AppHandle<R>) -> notify::Result<WatcherState> {
 
 /// Saving replaces the file, so a path that still exists may stand for
 /// another one now. For one that is gone, the last known file is kept.
-fn update_identities(identities: &mut Identities, paths: &[String]) {
+fn update_identities(identities: &Mutex<Identities>, paths: &[String]) {
     for path in paths {
-        if let Some(known) = identities.get_mut(path) {
-            if let Some(identity) = renames::identify(Path::new(path)) {
-                *known = identity;
-            }
+        if !identities.lock().unwrap().contains_key(path) {
+            continue;
+        }
+        // Without the lock, because a network drive may take its time.
+        let Some(identity) = renames::identify(Path::new(path)) else {
+            continue;
+        };
+        if let Some(known) = identities.lock().unwrap().get_mut(path) {
+            *known = identity;
         }
     }
 }
@@ -180,18 +185,22 @@ mod tests {
         let file = dir.join("a.txt");
         std::fs::write(&file, "x").unwrap();
         let path = file.to_string_lossy().into_owned();
-        let mut identities = Identities::new();
-        identities.insert(path.clone(), renames::identify(&file).unwrap());
+        let identities = Mutex::new(Identities::new());
+        let known = |path: &String| identities.lock().unwrap()[path];
+        identities
+            .lock()
+            .unwrap()
+            .insert(path.clone(), renames::identify(&file).unwrap());
 
         crate::atomic_write(&file, b"saved").unwrap();
-        update_identities(&mut identities, &[path.clone(), "/unwatched".into()]);
-        assert_eq!(identities.len(), 1);
-        assert_eq!(identities[&path], renames::identify(&file).unwrap());
+        update_identities(&identities, &[path.clone(), "/unwatched".into()]);
+        assert_eq!(identities.lock().unwrap().len(), 1);
+        assert_eq!(known(&path), renames::identify(&file).unwrap());
 
         let new = dir.join("b.txt");
         std::fs::rename(&file, &new).unwrap();
-        update_identities(&mut identities, std::slice::from_ref(&path));
-        assert_eq!(renames::find(&file, identities[&path]), Some(new));
+        update_identities(&identities, std::slice::from_ref(&path));
+        assert_eq!(renames::find(&file, known(&path)), Some(new));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

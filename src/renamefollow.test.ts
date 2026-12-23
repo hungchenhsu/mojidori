@@ -23,6 +23,18 @@ describe("confirmRename", () => {
     await expect(confirmRename("/a", answers("/a.save", null), 0)).resolves.toBeNull();
   });
 
+  it("looks once for several reports of one rename", async () => {
+    const lookUp = answers("/b", "/b", "/b", "/b");
+    const [first, second] = await Promise.all([
+      confirmRename("/a", lookUp, 0),
+      confirmRename("/a", lookUp, 0),
+    ]);
+    expect([first, second]).toEqual(["/b", "/b"]);
+    expect(lookUp).toHaveBeenCalledTimes(2);
+    // Not remembered beyond that.
+    await expect(confirmRename("/a", lookUp, 0)).resolves.toBe("/b");
+  });
+
   it("ignores a file that is renamed again meanwhile, and failures", async () => {
     await expect(confirmRename("/a", answers("/b", "/c"), 0)).resolves.toBeNull();
     await expect(confirmRename("/a", answers(new Error("x")), 0)).resolves.toBeNull();
