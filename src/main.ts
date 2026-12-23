@@ -95,6 +95,7 @@ import { lookupExtensionEncoding } from "./extensionEncodings";
 import { pushBack, pushFront } from "./chunkwindow";
 import { showCloseConfirm } from "./confirm";
 import { showLossySaveConfirm } from "./lossysave";
+import { isUnchangedOnDisk, planReload } from "./reloaddecision";
 import {
   baselineToStore,
   losesUndecodedBytes,
@@ -1819,6 +1820,7 @@ async function reevaluateReload(doc: Doc): Promise<void> {
     if (validateIdentity(guard, doc, tabs.docs.includes(doc)) === "closed") {
       return;
     }
+    markBackOnDisk(doc);
     if (fingerprintsEqual(opened.fingerprint, doc.fingerprint)) return;
     if (doc.dirty) {
       // Same one-dialog-per-path guard as handleExternalChange: if the
@@ -1867,6 +1869,14 @@ async function reevaluateReload(doc: Doc): Promise<void> {
 /** Shared state mutation once a freshly-opened `opened` has been decided
  *  as safe to apply — reloadFromDisk's entire pre-#124 body, unchanged. */
 function applyOpenedForReload(doc: Doc, opened: OpenedDocument): void {
+  const isActive = tabs.activeId === doc.id;
+  const current = isActive ? editor.snapshot() : doc.buffer;
+  const plan = planReload({
+    windowed: doc.truncated || opened.truncated,
+    oldText: contentOf(current),
+    newText: opened.content,
+    cursor: cursorOf(current),
+  });
   doc.encoding = opened.encoding;
   doc.withBom = opened.hadBom;
   doc.lineEnding = opened.lineEnding;
@@ -1935,9 +1945,17 @@ function applyOpenedForReload(doc: Doc, opened: OpenedDocument): void {
   // request start right away.
   doc.chunkGeneration += 1;
   doc.chunkLoadInFlight = false;
-  doc.buffer = editor.newBuffer(opened.content, opened.truncated);
-  if (tabs.activeId === doc.id) showActive();
-  else tabs.render();
+  doc.buffer = plan.keepBuffer
+    ? current
+    : editor.newBuffer(opened.content, opened.truncated, plan.cursor);
+  if (isActive && plan.keepBuffer) {
+    updateStatusBar(doc);
+    updateWindowTitle();
+  } else if (isActive) {
+    showActive();
+    editor.revealCursor();
+  }
+  tabs.render();
 }
 
 /** fetchStableFingerprint's result: a record/current pair verified
@@ -1986,9 +2004,39 @@ async function fetchStableFingerprint(
   return null;
 }
 
+/** The file could be read again, so an earlier "no longer on disk" is over. */
+function markBackOnDisk(doc: Doc): void {
+  if (!doc.missingOnDisk) return;
+  doc.missingOnDisk = false;
+  if (tabs.activeId === doc.id) updateStatusBar(doc);
+}
+
 async function handleExternalChange(path: string): Promise<void> {
   const doc = tabs.docs.find((d) => d.path === path);
   if (!doc) return;
+  // Skipped for a clean tab, which is read again anyway (unless its file had
+  // disappeared), and while a save or reload is running: the check below
+  // defers, and compares afterwards.
+  if (
+    (doc.dirty || doc.truncated || doc.missingOnDisk) &&
+    !mustDefer({ inFlight: doc.saveReloadInFlight })
+  ) {
+    const guard = captureIdentity(doc);
+    const current = await documentFingerprint(path).catch(() => null);
+    if (validateIdentity(guard, doc, tabs.docs.includes(doc)) === "closed") return;
+    if (doc.path !== path) return;
+    if (current !== null) markBackOnDisk(doc);
+    if (
+      isUnchangedOnDisk({
+        dirty: doc.dirty,
+        truncated: doc.truncated,
+        current,
+        known: doc.fingerprint,
+      })
+    ) {
+      return;
+    }
+  }
   // Issue #302 review, sixth round: a save or reload already in flight for
   // this doc means recentSaves and disk can't be treated as describing a
   // single consistent instant right now, full stop — no comparison this

@@ -62,6 +62,10 @@ Semantic Versioning compatibility guarantees.
   session is still being restored can no longer overwrite restored text or
   the saved session. The tab that was active last time is also restored when
   an earlier file is missing.
+- Changing only the tags, permissions, or other attributes of an open file
+  no longer moves the cursor to the top, clears the undo history, or asks
+  whether to reload. A real reload now keeps the cursor position, except in
+  large files, which start over at the top.
 - Saving a file that was opened with decoding errors asks first, because the
   unreadable bytes would be replaced for good.
 - After a relaunch, saving a restored tab notices that another program
