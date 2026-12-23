@@ -1,6 +1,4 @@
-# Blank issues stay enabled on purpose: field-testing feedback should be
-# zero-ceremony (see DIRECTION.md P0 — every friction point becomes an
-# issue immediately, unfiltered).
+# Blank issues stay enabled on purpose: feedback should be zero-ceremony.
 blank_issues_enabled: true
 contact_links:
   - name: Report a security vulnerability

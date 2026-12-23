@@ -24,8 +24,13 @@ defects are fixed as they are found instead of being collected as issues.
   app on 2026-12-23 could not cover.
 - [ ] Bump the version, close the changelog, tag, and check the draft
   release, following the `release-cycle` skill.
+- [ ] With the draft's Windows installer: installing over an open app keeps
+  unsaved tabs, and settings from before the rename to Mojidori are still
+  found.
 - [ ] The user publishes the draft. People on 0.9.0 are then offered the
-  update; this is also the first real test of the updater.
+  update.
+- [ ] An installed 0.9.0 updates itself and comes back to the front. Nobody
+  has verified a real update before.
 
 ### Hands-on checks
 
@@ -42,17 +47,20 @@ Already seen working on 2026-12-23 in packaged debug builds:
 - [ ] Log out of macOS with unsaved text; after logging in, it is there.
 - [ ] Make the settings folder read-only, type, and quit: one question
   appears, and Cancel keeps the app open.
-- [ ] Save a file with undecodable bytes, one changed by another program, a
-  hard link, and (macOS) one with Finder tags. The questions are clear.
+- [ ] Save a file with undecodable bytes, one changed by another program
+  (also right after a relaunch), and a hard link: the questions are clear.
+- [ ] macOS: Finder tags survive a save.
 - [ ] macOS: the menu shortcuts and searching (nothing typed there yet).
+- [ ] Quit with the window minimized or hidden, and with an open or save
+  dialog showing.
 - [ ] VoiceOver or Narrator reads dialogs, tabs, and menus sensibly.
-- [ ] Trim on save and Replace in Selection behave as described in
-  [docs/features.md](docs/features.md).
+- [ ] Trim on save behaves as described in
+  [docs/features.md](docs/features.md), and Replace in Selection changes only
+  the selected text.
 - [ ] macOS: a second launch (`open -n`, or opening a file) focuses the
   running window, also with two user accounts.
-- [ ] Windows: running the new installer over an open app keeps unsaved tabs,
-  and settings from before the rename to Mojidori are still found.
-- [ ] An installed 0.9.0 updates itself and comes back to the front.
+- [ ] Window size and position are restored, files open from Finder and
+  Explorer, and Reveal in Finder / Explorer shows the file.
 
 ## After that
 
@@ -61,7 +69,7 @@ Already seen working on 2026-12-23 in packaged debug builds:
 2. **Decisions for the user:** Windows signing (DIRECTION.md §3/D2), which
    also decides whether winget makes sense, and a Homebrew cask (§3/D4).
 3. **The next feature cycle** comes from what daily use shows, not from this
-   list. DIRECTION.md §6 has the candidates; multi-window is the largest and
+   list. Of the candidates in DIRECTION.md §6, multi-window is the largest and
    needs a design conversation first.
 
 ### Watching

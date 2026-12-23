@@ -50,8 +50,8 @@ material.
   [`v0.9.0-alpha.1`](https://github.com/hungchenhsu/mojidori/releases/tag/v0.9.0-alpha.1)
   (2026-07-28), and the rolling
   [`updater` release](https://github.com/hungchenhsu/mojidori/releases/tag/updater)
-  offers version `0.9.0`. No installed copy has gone through an update yet,
-  so that path is unproven. Publishing needs the user's confirmation (§7).
+  offers version `0.9.0`. Nobody has verified the update of an installed
+  copy yet. Publishing needs the user's confirmation (§7).
 - `main` has several months of unreleased work (CHANGELOG.md, "Unreleased").
   ROADMAP.md lists what stands between it and `v0.10.0-alpha.1`.
 - What each cycle and pass delivered is in
@@ -263,7 +263,8 @@ user decision recorded in this file.
   One coherent item per PR; danger domains get the full treatment
   (§5-S1 discipline even without an incident).
 - **Exit:** backlog empty or user pauses again — then loop back to a
-  P0-style usage period. This build→use→triage loop is the permanent
+  P0-style usage period, except that defects are fixed right away instead
+  of being filed as issues. This build→use→triage loop is the permanent
   operating rhythm, not a one-off.
 
 ### P4 — Sustain / 1.0
@@ -375,7 +376,8 @@ notes. All of this is Red-tier: user confirms each step.
 Candidate pool for future cycles. **Nothing here is committed** — user
 triage promotes items into ROADMAP.md. *(2026-07-11: the v0.3 tracks —
 encoding tools, large files, editing comfort, release & community — were
-proposed and approved directly in-session; see ROADMAP.md §v0.3.)* Tiers reflect autonomy
+proposed and approved directly in-session; see
+[the archive](docs/archive/roadmap-completed-cycles.md).)* Tiers reflect autonomy
 required, not value.
 
 ### Tier 1 — safe for any competent session (small, testable, no design debate)

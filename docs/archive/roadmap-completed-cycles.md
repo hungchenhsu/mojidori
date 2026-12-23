@@ -1,8 +1,8 @@
 # Completed roadmap cycles (full record)
 
 Archived from ROADMAP.md on 2026-07-18. The roadmap proper
-([../../ROADMAP.md](../../ROADMAP.md)) keeps only a short summary per
-cycle from here on; this file preserves every completed cycle's full
+([../../ROADMAP.md](../../ROADMAP.md)) kept a short summary per cycle
+until 2026-12-23; those are at the end of this file. This file preserves every completed cycle's full
 item-level record verbatim — the same heading structure and item text,
 including every design-rationale, edge-case, and test-evidence note,
 exactly as it read when each item shipped. Nothing here is
@@ -2781,7 +2781,8 @@ Three independent reviews of the Rust core and the main frontend modules.
 
 ## Moved from DIRECTION.md §2 on 2026-12-23
 
-Verbatim, apart from link targets.
+Verbatim, apart from link targets. The list of published releases that came
+first is left out; GitHub has it.
 
 - **2026-10-05→06 UI/UX pass and issue queue** (unreleased; the user asked
   for a UI/UX-first autonomous pass with larger visual changes allowed, then

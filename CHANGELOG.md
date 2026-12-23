@@ -25,7 +25,8 @@ Semantic Versioning compatibility guarantees.
   Files with a theme picker of live preview cards (#376); a taller tab
   strip whose active tab joins the editor surface, with close buttons
   revealed on hover (#377); a borderless, uniformly sized status bar
-  (#379); tidier Batch Conversion and Find in Files panels (#381).
+  (#379); tidier Batch Conversion and Find in Files panels (#381); a find
+  panel in the app's own style that counts the matches (#375).
 - Batch Conversion checks that each file is still the one shown in the scan.
   A file that changed in between is listed instead of converted.
 - Secondary text and status colors meet WCAG AA contrast (4.5:1) on every
@@ -74,12 +75,12 @@ Semantic Versioning compatibility guarantees.
   text has the focus. F5 and Ctrl+R no longer reload the window, and neither
   does its context menu on any platform.
 - Quitting from the Dock or the app switcher on macOS, and logging out, no
-  longer skip the hot-exit backup.
+  longer skip the hot-exit backup (#412).
 - When another program renames an open file within its folder, the tab
   follows it. Before, the file no longer reloaded, and saving could create
   it again under the old name (#280).
 - Replace in Large File no longer stops because of characters in parts of
-  the file that it doesn't change.
+  the file that it doesn't change (#418).
 - Mojibake repair no longer offers a wrong repair for text made of single
   letters and separators, such as an Arabic list of letters (#338).
 - Quitting from the menu or with Command+Q no longer skips the hot-exit
