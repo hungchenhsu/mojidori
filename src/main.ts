@@ -4157,8 +4157,8 @@ void listen<string>("mojidori://menu", (event) => dispatchMenuCommand(event.payl
  *  can call it more than once without duplicating the loop body. */
 async function runUpdateFlushPass(): Promise<boolean> {
   // The Windows installer ends this process without any further notice.
-  if (!(await waitForWrites().catch(() => false))) return false;
-  let ok = true;
+  // After a timeout, still back up what can be backed up.
+  let ok = await waitForWrites().catch(() => false);
   for (const doc of tabs.docs) {
     if (!doc.dirty || doc.truncated) continue;
     const content = doc.id === tabs.activeId ? editor.content() : contentOf(doc.buffer);
@@ -4243,7 +4243,9 @@ const updaterDeps: UpdaterDeps = {
 // closing would silently break that promise, so the window stays open
 // and the user chooses: fix the problem, or discard knowingly (#63).
 let closing = false;
-let askingAboutClose = false;
+// Closing takes longer for a good reason; a second Quit must not give up on
+// this window and skip the backups (quit.rs).
+let busyClosing = false;
 void getCurrentWindow().onCloseRequested(async (event) => {
   // Still restoring: nothing here is newer than what is on disk, and the
   // tab list isn't complete enough to write back.
@@ -4252,7 +4254,7 @@ void getCurrentWindow().onCloseRequested(async (event) => {
   // and one dialog are enough.
   if (closing) {
     event.preventDefault();
-    if (askingAboutClose) void quitAnswered().catch(() => {});
+    if (busyClosing) void quitAnswered().catch(() => {});
     return;
   }
   closing = true;
@@ -4265,7 +4267,10 @@ void getCurrentWindow().onCloseRequested(async (event) => {
 
 async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
   // A save still running decides whether its document needs a backup.
+  busyClosing = true;
+  void quitAnswered().catch(() => {});
   await waitForWrites().catch(() => false);
+  busyClosing = false;
   let failedTitles: string[] = [];
   // The window stays editable while the backups are written, so go again if
   // anything changed meanwhile. Bounded: closing must not wait forever on
@@ -4284,7 +4289,7 @@ async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
   }
   if (failedTitles.length > 0) {
     event.preventDefault();
-    askingAboutClose = true;
+    busyClosing = true;
     void quitAnswered().catch(() => {});
     // A rejected dialog counts as cancel — staying open is the safe side.
     const discard = await confirmDialog(
@@ -4297,7 +4302,7 @@ async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
     )
       .catch(() => false)
       .finally(() => {
-        askingAboutClose = false;
+        busyClosing = false;
       });
     if (discard) {
       // Deliberately keep any backup a *previous* flush wrote, and keep

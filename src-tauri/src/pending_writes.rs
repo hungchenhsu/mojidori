@@ -118,10 +118,15 @@ mod tests {
     fn no_write_starts_once_the_app_is_exiting() {
         let writes = leak();
         assert!(writes.wait_idle(Duration::ZERO, true));
+        let (sender, receiver) = std::sync::mpsc::channel();
         // Blocks for good, like a worker thread does until the process ends.
-        thread::spawn(move || drop(writes.begin()));
-        thread::sleep(Duration::from_millis(50));
-        assert!(writes.wait_idle(Duration::ZERO, false));
+        thread::spawn(move || {
+            sender.send("starting").unwrap();
+            let _writing = writes.begin();
+            let _ = sender.send("writing");
+        });
+        assert_eq!(receiver.recv(), Ok("starting"));
+        assert!(receiver.recv_timeout(Duration::from_millis(200)).is_err());
         assert_eq!(writes.state.lock().unwrap().active, 0);
     }
 }
