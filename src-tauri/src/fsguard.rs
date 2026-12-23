@@ -114,7 +114,27 @@ pub struct Fingerprint {
     pub(crate) len: u64,
     pub(crate) modified: EpochOffset,
     #[cfg(unix)]
+    #[serde(with = "as_text")]
     pub(crate) identity: (u64, u64), // (dev, ino)
+}
+
+/// The frontend hands a fingerprint back after parsing it as JSON, and
+/// JavaScript rounds integers above 2^53. Inode numbers can be larger (a file
+/// server picks them for a network volume), and a rounded one would make
+/// every file look changed, so they cross as text.
+#[cfg(unix)]
+mod as_text {
+    use serde::{de::Error, Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<S: Serializer>(ids: &(u64, u64), serializer: S) -> Result<S::Ok, S::Error> {
+        (ids.0.to_string(), ids.1.to_string()).serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<(u64, u64), D::Error> {
+        let (dev, ino) = <(String, String)>::deserialize(deserializer)?;
+        let parse = |id: String| id.parse().map_err(D::Error::custom);
+        Ok((parse(dev)?, parse(ino)?))
+    }
 }
 
 impl Fingerprint {
@@ -311,6 +331,19 @@ mod tests {
         let restored: Fingerprint = serde_json::from_str(&json).unwrap();
         assert_eq!(fp, restored);
         assert_eq!(std::time::SystemTime::from(restored.modified), pre_epoch);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn large_inode_numbers_cross_json_as_text() {
+        let fp = Fingerprint {
+            len: 1,
+            modified: std::time::UNIX_EPOCH.into(),
+            identity: (3, u64::MAX),
+        };
+        let json = serde_json::to_value(fp).unwrap();
+        assert_eq!(json["identity"][1], u64::MAX.to_string());
+        assert_eq!(serde_json::from_value::<Fingerprint>(json).unwrap(), fp);
     }
 
     /// Pins the normalized-nanos math on both sides of the epoch: `nanos`
