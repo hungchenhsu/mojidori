@@ -8,7 +8,7 @@ session — human or agent, regardless of capability — should pick up the
 work. When this document and reality diverge, update this document in the
 same PR that changes course.
 
-Last full review: 2026-07-18 (post-v0.6 doc-slimming pass).
+Last full review: 2026-07-18; current state brought up to date 2026-12-23.
 
 ---
 
@@ -44,196 +44,18 @@ faster for text files, or is it IDE creep?*
 codename used before the rename; do not use it in new outward-facing
 material.
 
-## 2. Current state (release/feed verified 2026-10-03)
+## 2. Current state (verified 2026-12-23)
 
-Release metadata and the published feed were checked on 2026-10-03:
-
-- [`v0.8.0-alpha.1`](https://github.com/hungchenhsu/mojidori/releases/tag/v0.8.0-alpha.1)
-  is a published prerelease (published 2026-07-28T14:19:59Z).
-- [`v0.9.0-alpha.1`](https://github.com/hungchenhsu/mojidori/releases/tag/v0.9.0-alpha.1)
-  is a published prerelease (published 2026-07-28T14:20:01Z).
-- The rolling [`updater` release](https://github.com/hungchenhsu/mojidori/releases/tag/updater)
-  is published (2026-07-28T14:20:15Z). Its
-  [`latest.json`](https://github.com/hungchenhsu/mojidori/releases/download/updater/latest.json)
-  serves version `0.9.0`, with all platform URLs pointing to
-  `v0.9.0-alpha.1` assets.
-
-This verifies publication and feed availability, not an installed client's
-end-to-end update acceptance. Future release publication still requires
-user confirmation (§7). The cycle records below retain their historical
-implementation and acceptance context.
-
-- **2026-10-05→06 UI/UX pass and issue queue** (unreleased; the user asked
-  for a UI/UX-first autonomous pass with larger visual changes allowed, then
-  the open issue queue; PRs #374–#388 and #390 merged, #375 open): a browser
-  UI harness (`dev/`), sectioned Preferences with live theme previews, a
-  reworked tab strip, a uniform status bar, Command Palette shortcuts and
-  match highlighting, Go to Line hints, tidier panels, and an AA contrast
-  floor for every theme's text tokens. Accessibility: every DOM dialog is a
-  labelled modal with a focus trap and focus restoration,
-  tabs/menus/palettes follow their ARIA patterns with keyboard navigation.
-  Issue queue: the macOS auto-reload miss for symlinked/case/NFD paths
-  (#384, found under #280), a lockfile-only dependency refresh, and #338
-  findings posted to the issue (no gate shipped; G3 recommended for a
-  human-approved follow-up). All UI changes have Chromium-harness evidence
-  only; native WKWebView/WebView2 acceptance is pending with the user. #375
-  (restyled find panel with a match counter) stopped at ready after a
-  round-3 P1 fix, per the review gate, and awaits the user's merge. New
-  issue #389 (search-match tint vs. syntax-color contrast) needs a design
-  decision. #280, #314, #337, #338 and #339 remain open.
-- **2026-10-03 correctness pass** (PRs #364–#371, unreleased): fixed
-  complete-document mojibake candidate/apply disagreement (#362), removed
-  the unreachable GB18030 detection pair (#336), isolated test temp paths
-  (#236), and completed Japanese/Simplified Chinese CodeMirror phrases
-  (#89). Scoped replacement now bypasses identity normalization for ASCII
-  and BMP unified CJK; long-query/dense-match synchronous limits remain
-  (#337). The #280 handle probe rejected continuous handle retention as a
-  cross-platform strategy: Windows denies parent-directory renames even
-  with metadata-only access and full sharing until the handle closes.
-  See [the probe evidence](docs/rename-handle-probe.md) and ROADMAP.md's
-  dated pass record. Integrated verification: 1,314 frontend tests; macOS
-  669 Rust unit tests plus 6 integration probes (3 ignored unit tests).
-  Windows has a different platform-gated unit count and its own 6 probes.
-  #280, #337, #338, #314 and #339 remain open; #329 still awaits the user's
-  dual-WebView visual acceptance. App version remains 0.9.0; the published
-  release/feed snapshot above is unchanged by these source changes.
-- **v0.9 cycle complete** (planned 2026-07-27 under the standing
-  overnight delegation, adversarially reviewed before start
-  (AGREE-WITH-CHANGES, all seven required changes adopted), PRs
-  #331–#335 + #340 plus close-out, tag `v0.9.0-alpha.1`): #329
-  (unreadable jumped-to search match) fixed after its issue's original
-  two hypotheses were falsified in pre-cycle review — the real defect
-  (a real WKWebView user report) was a fully opaque background on the
-  jumped-to match, fixed across three superseded attempts (each caught
-  by a further Codex round) by making the background transparent
-  (relying on the existing translucent selection fill) and forcing the
-  match's foreground to the plain document text color so it stays
-  legible inside dim syntax-highlighted text too, with a fail-first
-  regression test; #330 (update-check error message)
-  split three ways (network / no-update-info / other) and pinned
-  against the upstream `tauri-plugin-updater` error string; mojibake
-  `REPAIR_PAIRS` expanded 15→18 (windows-1256/1258/1253 × UTF-8) behind
-  a three-gate admission process, independently re-derived and
-  critic-reviewed before merge, incidentally surfacing an unrelated
-  dead entry (#336); #292 (replace-in-selection skipping
-  normalization-only matches) closed in two PRs — a NFKD precise-gating
-  replace engine ported from CodeMirror's own `SearchCursor` automaton,
-  merge-gated on a 13,500-case differential property sweep against the
-  real upstream implementation (which also surfaced and fixed a
-  pre-existing synchronous infinite loop and a regression-test time
-  budget that had been silently counting esbuild bundling overhead,
-  #320), plus a follow-up (C2) disclosing replaced/skipped-match
-  counts, where a second Codex review round caught and fixed a
-  duplicate-dialog defect on repeated single-step Replace before merge;
-  #280 (rename-event watch) escalated to P2 after a two-platform CI
-  probe showed the old-path watch does not survive a rename on either
-  macOS or Windows; two research findings posted for the maintainer
-  (#314 CSP nonce feasibility, #303 trim-on-save contract proposal).
-  New issues filed: #336, #337 (NFKD scan performance on large
-  selections), #338 (a recurring mojibake false-positive category),
-  #339 (a Linux-only glib advisory, Tier 2).
-  Full record: ROADMAP.md's v0.9 completed-cycle entry and
+- The newest published release is
+  [`v0.9.0-alpha.1`](https://github.com/hungchenhsu/mojidori/releases/tag/v0.9.0-alpha.1)
+  (2026-07-28), and the rolling
+  [`updater` release](https://github.com/hungchenhsu/mojidori/releases/tag/updater)
+  offers version `0.9.0`. No installed copy has gone through an update yet,
+  so that path is unproven. Publishing needs the user's confirmation (§7).
+- `main` has several months of unreleased work (CHANGELOG.md, "Unreleased").
+  ROADMAP.md lists what stands between it and `v0.10.0-alpha.1`.
+- What each cycle and pass delivered is in
   [docs/archive/roadmap-completed-cycles.md](docs/archive/roadmap-completed-cycles.md).
-  Both v0.8/v0.9 releases have since been published and the feed is
-  available (verified snapshot above). The remaining user decisions here
-  concern the #303 trim-on-save contract proposal and #314 CSP-nonce
-  research posted to their issues.
-- **v0.8 cycle + issue sweep complete** (2026-07-23 cycle, PRs
-  #307–#312, tag `v0.8.0-alpha.1` — initially drafted, published 2026-07-28; then a
-  2026-07-26→27 delegated issue sweep, PRs #313–#328): D1 naming
-  resolved and applied — product renamed to **Mojidori** (bundle
-  identifier, window title, IPC namespace, crate name) with a
-  crash-safe one-time config-directory migration; D2 macOS signing +
-  notarization + auto-update pipeline implemented
-  (`tauri-plugin-updater`, update-time edit-freeze, a rolling
-  `updater` release tag serving the published update feed; see the
-  verified snapshot above and §3/D2); Windows signing
-  remains undecided (§3/D2). The issue sweep closed a CSP gap
-  (`security.csp: null` → explicit policy, #316), added macOS
-  single-instance enforcement (#315), fixed a save-to-symlink
-  regression (#317), two replace-in-selection correctness bugs (#318,
-  #327), two external-change/save races (#319), a stuck-save/save
-  error-boundary escape (#326), and converged the save path onto one
-  durable atomic-commit primitive (#328); CI actions pinned to SHA
-  (#313). New issues filed from the sweep: #329 (unreadable jumped-to
-  search match), #330 (update-check error message needs splitting).
-  Full record: ROADMAP.md's v0.8 completed-cycle entry and
-  [docs/archive/roadmap-completed-cycles.md](docs/archive/roadmap-completed-cycles.md).
-- **v0.7 feature cycle complete** (2026-07-18→19, PRs #273–#297, tag
-  `v0.7.0-alpha.1`): planned and executed autonomously under the
-  standing delegation, adversarially reviewed before start
-  (AGREE-WITH-CHANGES, all adopted) and per danger item before commit.
-  All five tracks delivered — debt & correctness (#231 with a
-  first-pass REJECT catching a would-be data-loss regression, #254
-  one-open snapshot, #236, prefs/session write serialization),
-  encoding trust (five mojibake pairs admitted 10→15, every candidate
-  surviving an independently-reconstructed adversarial harness),
-  comfort (replace in selection, trim-on-save, encoding-alias search
-  with a deliberate five-way "ansi", insert date/time, matching-bracket
-  menu), robustness (per-module corruption tests; external-delete
-  visibility with a missing-on-disk hint), outward (source-verified
-  shortcut table; CONTRIBUTING rewrite). Tests 987 vitest / 532 cargo
-  → 1117 / 576. Built entirely under a no-GUI constraint —
-  **dual-WebView manual acceptance for trim-on-save and
-  replace-in-selection is deferred to the user's return**, and the
-  trim-on-save undo semantics carry a documented, review-sanctioned
-  deviation awaiting user sign-off (see the PR #288 body). New issues:
-  #276 (stale-cancel cosmetic edge), #278 (fold-shortcut comment
-  drift), #280 (rename fork-not-follow), #292 (in-selection replace
-  skips normalization-only matches). Mid-cycle incident: a ~75-minute
-  GitHub Actions event outage plus a conflicting-PR-shows-no-checks
-  trap, both diagnosed and recorded in the judgment overlay.
-- **v0.6 feature cycle complete** (2026-07-16→17, PRs #229–#249 range):
-  planned and executed autonomously under the user's standing
-  delegation (same model as v0.4/v0.5), adversarially reviewed before
-  start (AGREE-WITH-CHANGES, all adopted — notably three CJK↔CJK
-  mojibake candidates dropped in planning as the reachable-but-wrong
-  shape mojibake.rs already rejects). All five tracks delivered:
-  **debt & correctness** (the whole bug queue — #225 ISO-2022-JP
-  paging exclusion, #221 dropSave gap, #217 drain read-only recheck
-  as a nextDrainStep decision-table entry after a first attempt was
-  bounced for testing only its own harness copy, #223 identity guard,
-  #227 head-trim invariant test, #203 de-flake with the real root
-  cause being cross-process fixture collisions, #201 truncated-sample
-  detection hint), **encoding transparency** (Document Info dialog
-  with bounded line-ending distribution; mojibake pair
-  (windows-1252, EUC-JP) admitted after a dual reachability +
-  mutual-ambiguity gate), **comfort** (command palette over 50 menu
-  commands with a dispatch-safety audit, join/reverse lines, sort
-  variants, clear-recent-files), **robustness** (three-era session
-  compat fixtures proven by mutation; a 45-command IPC error-path
-  audit — zero fully-unhandled sites — fixing the four
-  user-would-believe-it-succeeded silent failures), **outward**
-  (CHANGELOG.md backfilled across all seven releases + release-
-  checklist step; docs/features.md guide). Every danger item passed
-  adversarial review (5× AGREE / 2× AGREE-WITH-NOTES; one first-pass
-  REJECT-equivalent caught by the commander's stash verification).
-  New issues filed: #231 (spurious dirty after non-stale write
-  failure, P3), #236 (fixture-dir process isolation for the remaining
-  test files, P3). Tests at cycle end: 955 vitest + 522 cargo (cycle
-  start: 831/476). Tagged **v0.6.0-alpha.1**.
-- **Housekeeping (2026-07-16, per explicit user decision):** the stale
-  v0.2.0-alpha.1 and v0.3.0-alpha.1 *draft* releases were deleted (notes
-  backed up first); both git tags kept. #89 stays open as the
-  good-first-issue surface.
-- **Earlier cycles (v0.1 MVP through v0.5) all complete** — one line
-  each; full item-level records live in
-  [docs/archive/roadmap-completed-cycles.md](docs/archive/roadmap-completed-cycles.md)
-  and CHANGELOG.md:
-  - v0.1 (2026-06): MVP + post-MVP set (large-file phases, find in
-    files, hot exit, printing); tags alpha.1→alpha.7.
-  - v0.2 (2026-07-10→11, PRs #34–#51): visual refresh on design
-    tokens, built-in themes, UI i18n, six Tier-1 items.
-  - v0.3 (2026-07-11→12, PRs #65–#90): encoding tools (mojibake
-    wizard, batch conversion, side-by-side preview), large-file
-    streaming replace + line index, comfort, community infra;
-    preceded by a five-P1 data-integrity sweep.
-  - v0.4 (2026-07-14→15, PRs #110–#152): character-level trust suite,
-    streaming conversion, comfort set, round-trip fuzz; mid-cycle
-    10-issue external review batch fixed first.
-  - v0.5 (2026-07-15→16, PRs #156–#228 incl. two review batches):
-    whole bug queue cleared, replace in files, 27-encoding breadth,
-    comfort stretch, README pass; tags alpha.1/.2.
 - **Repo is PUBLIC by explicit user decision (2026-07-15)**: the user
   confirmed the earlier visibility flip was deliberate (public repos get
   free Actions CI, and "it's about time"), overriding the original
@@ -364,8 +186,7 @@ record but are now **post-publication work items**, not gates:
    a working codename" notice referenced below has been retired).
 2. Repo hygiene sweep — archive material relocated out of the repo
    (2026-07-15); README rewritten with an Install section and accuracy
-   pass (v0.5 H1); screenshots still owner-pending (agents must not
-   launch the GUI).
+   pass (v0.5 H1); screenshots still pending.
 3. macOS signing — **done** (D2, shipped in the v0.8 cycle,
    2026-07-23: signed + notarized release pipeline). Windows signing
    remains undecided (D2), not required for this item.
@@ -526,7 +347,7 @@ literally; (b) prefer small Tier-1 backlog items and bug fixes with
 existing test patterns to copy; (c) never touch danger domains (save
 path, encoding round-trip, IPC boundary, large-file offsets) without a
 failing-test-first workflow and adversarial review; (d) when judgment
-runs out, open an issue describing the fork in the road instead of
+runs out, describe the fork in the road to the user instead of
 guessing. Shipping nothing is always acceptable; shipping a silent
 regression is not.
 
@@ -653,7 +474,8 @@ Decision tree for any future working session opening this repo:
    next phase's proposal for the user — preparation is autonomous,
    decisions are not.
 4. **Otherwise, is there an open `bug` issue?** Fix the top one under
-   full DoD.
+   full DoD. A defect found along the way is fixed too, not filed (judgment
+   overlay).
 5. **Otherwise, routine health:** dependency cadence due (§7)? CI still
    green on a fresh clone?
 6. **Otherwise: stop.** Present the open decision list (§3) to the user.

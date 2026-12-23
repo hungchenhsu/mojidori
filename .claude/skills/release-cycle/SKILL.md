@@ -48,6 +48,6 @@ necessary is in the judgment overlay's known dead ends.
 ## 4. Session handoff
 
 Write or update the cycle handoff memory in the auto-memory directory:
-delivered PRs + tag, findings-only deliverables, new issues filed, and
-the pending-user checklist. New sessions start from that file
+delivered PRs + tag, findings-only deliverables, and the pending-user
+checklist. New sessions start from that file
 (DIRECTION.md §8).

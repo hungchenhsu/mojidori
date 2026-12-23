@@ -38,7 +38,9 @@ Semantic Versioning compatibility guarantees.
   Shift_JIS, EUC-JP) is 16 to 45 times faster.
 - Opening, saving, and converting files no longer freezes the window while
   the disk is busy, and large UTF-8 files open faster.
-- Replace in Selection is faster for text that isn't plain ASCII (#337).
+- Replace in Selection is much faster, above all for Chinese, Japanese, and
+  Korean text (#337, #367, #371).
+- Find in Files reads and searches up to four files at a time.
 - Switching tabs no longer writes to the disk each time, and moving the
   cursor in a large file no longer scans the whole file again.
 
@@ -63,12 +65,23 @@ Semantic Versioning compatibility guarantees.
 
 - The interface only accepts styles that belong to the app: the content
   security policy no longer allows arbitrary inline styles (#314).
+- The updater refuses a package whose signature doesn't name the announced
+  version, so an old release can no longer be passed off as a new one (#402).
 
 ### Fixed
 
 - Windows: menu shortcuts such as Ctrl+S, Ctrl+T, and Ctrl+O work while the
   text has the focus. F5 and Ctrl+R no longer reload the window, and neither
   does its context menu on any platform.
+- Quitting from the Dock or the app switcher on macOS, and logging out, no
+  longer skip the hot-exit backup.
+- When another program renames an open file within its folder, the tab
+  follows it. Before, the file no longer reloaded, and saving could create
+  it again under the old name (#280).
+- Replace in Large File no longer stops because of characters in parts of
+  the file that it doesn't change.
+- Mojibake repair no longer offers a wrong repair for text made of single
+  letters and separators, such as an Arabic list of letters (#338).
 - Quitting from the menu or with Command+Q no longer skips the hot-exit
   backup, which lost whatever was typed in the last two seconds. Unsaved
   text is also backed up at least every 10 seconds during uninterrupted
@@ -138,15 +151,6 @@ Semantic Versioning compatibility guarantees.
   CodeMirror search/replace and folding UI; switching languages keeps
   the current search contents (#369, fixes #89).
 
-### Performance
-
-- Find in Files reads and searches up to four files at a time.
-- Replace in Selection skips identity NFKD normalization for ASCII and
-  the basic CJK Unified Ideographs block U+4E00..U+9FFF while preserving
-  CodeMirror's matching semantics. Adds a reproducible CPU benchmark;
-  long queries and dense matches are still processed synchronously
-  (#367, #371, partially addresses #337).
-
 ### Maintenance
 
 - Browser UI harness (`dev/ui-harness.html`) for screenshot review
@@ -161,8 +165,7 @@ Semantic Versioning compatibility guarantees.
 - Added a cross-platform headless probe for external renames. Windows
   measurements confirmed that continuously retaining a file handle
   (including a metadata-only one) blocks renaming the parent directory,
-  so that approach was not adopted; production watcher and save behavior
-  are unchanged and #280 remains open (#370).
+  so following renames works without one (#370).
 
 ## [v0.9.0-alpha.1] - 2026-07-28
 
