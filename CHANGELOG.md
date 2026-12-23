@@ -36,9 +36,13 @@ Semantic Versioning compatibility guarantees.
   Shift_JIS, EUC-JP) is 16 to 45 times faster.
 - Opening, saving, and converting files no longer freezes the window while
   the disk is busy, and large UTF-8 files open faster.
+- Replace in Selection is faster for text that isn't plain ASCII (#337).
 
 ### Accessibility
 
+- Search matches show their text in the normal text color, and the line with
+  the cursor has a fainter tint, so comments and other colored text stay
+  readable. Two syntax colors in the Paper theme are slightly darker.
 - Every dialog is a labelled modal with a Tab focus trap, initial focus
   inside it, and focus restored when it closes — including dialogs opened
   from the Command Palette or a status-bar popup (#378, #382).
@@ -61,6 +65,10 @@ Semantic Versioning compatibility guarantees.
   session is still being restored can no longer overwrite restored text or
   the saved session. The tab that was active last time is also restored when
   an earlier file is missing.
+- Changing only the tags, permissions, or other attributes of an open file
+  no longer moves the cursor to the top, clears the undo history, or asks
+  whether to reload. A real reload now keeps the cursor position, except in
+  large files, which start over at the top.
 - Saving a file that was opened with decoding errors asks first, because the
   unreadable bytes would be replaced for good.
 - After a relaunch, saving a restored tab notices that another program
