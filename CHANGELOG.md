@@ -61,6 +61,19 @@ Semantic Versioning compatibility guarantees.
   an earlier file is missing.
 - Opening the same file twice in quick succession no longer creates two
   tabs.
+- Batch Conversion and Replace in Files no longer rewrite binary files that
+  happened to decode as text. Like Find in Files, they skip files with a NUL
+  byte near the start, unless the file is UTF-16.
+- Batch Conversion uses the per-extension encoding preference, so it reads a
+  file the same way the editor does.
+- Replace in Files changes only the matches. Characters next to a match that
+  the file's encoding can't write back (such as Shift_JIS user-defined
+  characters) could be turned into text like `&#57344;`.
+- Find in Files searches UTF-16 files, and ignoring case matches the same
+  letters as Replace in Files. Skipped files no longer use up the
+  500-file limit of Replace in Files.
+- Editing the query while Find in Files is searching no longer leaves
+  "Searching…" on screen or blocks the next search.
 - Auto-reload now works for files opened through a symlink, `/tmp`, a
   different letter case, or a decomposed (NFD) name on macOS (#384; found
   while investigating #280).
