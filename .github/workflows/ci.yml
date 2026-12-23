@@ -61,6 +61,38 @@ jobs:
         run: cargo test
         working-directory: src-tauri
 
+  # Linux is Tier 2 (ROADMAP.md "Platform tiers"): kept compiling, not
+  # UX-tested. The GTK stack is only in the Linux dependency graph, so
+  # without this job a dependency upgrade there would go unbuilt.
+  linux-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install the Tauri system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev
+
+      # See the note on `toolchain: stable` in the job above.
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable branch @ 2026-07-16
+        with:
+          toolchain: stable
+
+      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2.9.1
+        with:
+          workspaces: src-tauri
+
+      # tauri::generate_context! only needs dist/ to exist.
+      - name: Create a placeholder dist
+        run: mkdir -p dist && echo '<!doctype html><title>check</title>' > dist/index.html
+
+      - name: Check the Linux build
+        run: cargo check --locked --all-targets
+        working-directory: src-tauri
+
   # Note: a startup-bench job (release build + scripts/startup-bench.mjs
   # with a hard threshold) was attempted here and removed on 2026-07-10.
   # On GitHub's macOS runners the app's WKWebView never begins loading
