@@ -18,6 +18,11 @@ Mojidori is MIT-licensed. To keep it that way:
 - By submitting a contribution you agree it is licensed under the
   project's MIT license.
 
+## Security issues
+
+Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md),
+never in a public issue.
+
 ## Getting started
 
 Full environment setup for macOS and Windows — prerequisites,
@@ -53,7 +58,7 @@ cd src-tauri && cargo test   # Rust core tests
 
 ## Definition of done
 
-All of these must pass locally before a PR is ready for review:
+All of these must pass, locally or on CI, before a PR is merged:
 
 ```sh
 npm run build                                # tsc strict + vite
@@ -86,14 +91,24 @@ blind.
   green.
 - Keep each PR to one coherent change — one bug fix or one roadmap item,
   not a bundle of unrelated things.
-- **Commit messages and PR titles:** the maintainer's own convention is
-  Traditional Chinese (zh-TW), visible throughout the existing history —
-  but English is completely welcome and the natural default for
-  external contributors. Use whichever you're comfortable with.
-- **Code, comments, and docs are always English**, regardless of which
-  language you use for the commit message or PR description.
+- **Everything in the repository and on its GitHub pages is in English:**
+  code, comments, docs, commit messages, PRs, and issues. The exceptions are
+  README translations, the app's own UI strings, and test fixtures. If English
+  is hard for you, write what you can; we'll help with the wording. (Older
+  history is partly in Traditional Chinese.)
+- **Commit messages and PR titles** follow
+  [Conventional Commits](https://www.conventionalcommits.org/):
+  `type(scope): description`.
+- If you change `README.md`, update `README.zh-TW.md` too, or say in the PR
+  that the translation needs updating.
 - Mention which platform(s) you tested on if the change touches UI or
   platform integration — macOS and Windows are both Tier 1.
+
+## AI-assisted contributions
+
+Contributions written with coding agents are welcome. You are responsible for
+the change: read it, test it, don't claim results you did not observe, and say
+in the PR which agents helped. Agents should read [CLAUDE.md](CLAUDE.md) first.
 
 ## Ground rules
 

@@ -401,7 +401,7 @@ pub fn trim_truncated_utf8_head(bytes: &[u8]) -> &[u8] {
 /// out of input mid-character" versus "genuinely invalid byte" (see that
 /// function's doc comment); `encoding_rs`'s legacy multi-byte decoders
 /// expose no equivalent, and hand-writing one from each encoding's own
-/// lead/trail byte tables was rejected (issue #165's "修法方向") as
+/// lead/trail byte tables was rejected (issue #165's proposed fix) as
 /// high-maintenance and easy to get subtly wrong for six different
 /// encodings. This uses decode semantics instead, in two steps:
 ///

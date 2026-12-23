@@ -1239,7 +1239,8 @@ export function replaceInSelection(
       compiled,
     );
     skippedNonPrecise += rangeSkipped;
-    // 從進度位置重新掃描，避免跨越進度的舊候選吞掉下一個合法 match。
+    // Rescan from the progress position so a stale candidate that straddles it
+    // cannot swallow the next valid match.
     const remaining = resumeFrom !== undefined && resumeFrom > range.from
       ? resumeFrom <= range.to
         ? matchesInRange(docText, { from: resumeFrom, to: range.to }, query, compiled, resumeFrom).matches

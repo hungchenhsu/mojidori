@@ -206,7 +206,7 @@ type DocState = ReturnType<typeof makeDocState>;
 
 /** Fake disk backing the save/open IPC mocks — the ground truth this
  *  simulation checks doc.fingerprint/buffer against once a scenario
- *  settles (issue #124's "(b) fingerprint 與 buffer 一致" requirement).
+ *  settles (issue #124's "(b) fingerprint matches the buffer" requirement).
  *  `trueEncoding` (issue #161, optional — defaults to "UTF-8", matching
  *  makeDocState's own default, so every pre-existing fixture that never
  *  mentions encoding at all keeps decoding as a same-encoding, always-
@@ -786,8 +786,8 @@ describe("issue #124 — reload in flight blocks a save request", () => {
   // own fetch resolves, right through drainLock's next-step check — there
   // is no real await point in between for a keystroke to land at. A save
   // deferred behind a reload can only ever see a clean doc once drained,
-  // exactly as issue #124's own text expects ("實務上 reload 後 doc 是
-  // clean"). A fresh edit arriving after the reload has already fully
+  // exactly as issue #124's own text expects ("in practice the doc is
+  // clean after a reload"). A fresh edit arriving after the reload has already fully
   // settled starts its own new saveFlow call later — a separate scenario,
   // not this pending slot's drain.
 });
@@ -1084,8 +1084,8 @@ describe("issue #161 — Save with Encoding's speculative doc.encoding must not 
     expect(confirmReloadCalls).toBe(1);
     // The reload already established a fully coherent state from one
     // single disk read: buffer, fingerprint, encoding, and withBom all
-    // agree with each other (issue #161's own "(b) fingerprint 與 buffer
-    // 一致" requirement, extended to withBom). A rollback that stomped
+    // agree with each other (issue #161's own "(b) fingerprint matches
+    // the buffer" requirement, extended to withBom). A rollback that stomped
     // doc.withBom back to the pre-speculative `true` here — the pre-fix,
     // unconditional-on-`!written` shape — would desync it from a buffer
     // that was actually decoded with hadBom: false, and stomping

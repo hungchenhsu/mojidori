@@ -1514,7 +1514,8 @@ export function joinLinesSpanInDoc(
   return { from: firstLine.from, to: doc.line(firstLine.number + 1).to };
 }
 
-// 逐次取代的進度屬於目前的 buffer；外部編輯、選取或查詢變動會使它失效。
+// Step-by-step replace progress belongs to the current buffer; an outside
+// edit, selection change, or query change invalidates it.
 interface ScopedReplaceProgress {
   readonly resumeFrom: number;
   readonly exhausted: boolean;

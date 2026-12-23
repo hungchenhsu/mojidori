@@ -446,7 +446,7 @@ describe("textStatsOf", () => {
     }).state;
     const result = textStatsOf(withSelection);
     expect(result.selected).toBe(true);
-    // "lines" sums per-range too, per spec ("多選取時加總所有 ranges") — each
+    // "lines" sums per-range too, per spec ("sum all ranges when there are several") — each
     // range independently spans 1 line here, even though both ranges sit
     // on the *same* physical line of a single-line document, so the total
     // is 2, not the 1 distinct line actually touched. Deliberate: see

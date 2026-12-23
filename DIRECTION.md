@@ -612,14 +612,15 @@ discard, user state.
 
 1. Working tree clean on `main`, CI green, version bumped in
    `tauri.conf.json` + `package.json` + `Cargo.toml` consistently.
-2. Full verification matrix locally (the judgment overlay §2 table).
+2. Full verification matrix green, on CI or locally (the judgment overlay
+   §2 table).
 3. Tag push → pipeline produces the draft release with all six installers.
 4. Manual smoke on **both** Tier-1 platforms: launch; open a UTF-8, a
    Big5, and a >10 MB file; edit + save + reopen (round-trip intact);
    hot-exit kill-and-restore; check menus and shortcuts.
 5. `CHANGELOG.md` updated in the same PR as the version bump: move the
    `Unreleased` entries under the new dated version heading.
-6. Release notes written (zh-TW), draft reviewed by the user, **user
+6. Release notes written in English, draft reviewed by the user, **user
    confirms publish** (Red tier).
 7. Post-release: install from the published artifact once, cold, on the
    primary machine.
@@ -660,8 +661,8 @@ Decision tree for any future working session opening this repo:
    (§4 P3), or under a delegation the user has explicitly given for the
    work at hand — a past delegation does not carry over to new scope.
 
-And always: commit on feature branches only, zh-TW commit messages,
-English docs, danger domains get tests before code.
+And always: commit on feature branches only, write everything in English
+(CLAUDE.md, "Language"), danger domains get tests before code.
 
 ## 9. Non-goals (permanent)
 
