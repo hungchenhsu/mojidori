@@ -102,8 +102,8 @@
 //! The reason is subtle enough to spell out: conditions 1–3 above are
 //! *text-level and decoder-level* guarantees, and even running the shared
 //! encoder every round could not make passthrough safe for it. A
-//! passed-through chunk's raw bytes carry their own trailing shift state, while the shared encoder's
-//! state after encoding that same chunk's *text* is whatever its own
+//! passed-through chunk's raw bytes carry their own trailing shift state,
+//! while the shared encoder's state after encoding that same chunk's *text* is whatever its own
 //! (discarded) output ended in — and the two can diverge: e.g. a raw
 //! tail of `ESC(J` + letters ends the *file* in Roman mode, while the
 //! decoded text (plain letters) leaves the *encoder* in ASCII mode. The

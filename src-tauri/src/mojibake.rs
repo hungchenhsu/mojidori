@@ -568,7 +568,7 @@ fn try_repair(
 /// UTF-8 is the opposite: the letters of one script share a few lead bytes.
 ///
 /// Below four different lead bytes there is too little to tell. Short real
-/// text gets that far ("© Société"), but not to four.
+/// text gets that far ("© Société"), and only very rarely to four.
 fn looks_like_separated_letters(bytes: &[u8]) -> bool {
     const MIN_LEADS: usize = 4;
     let mut leads = [false; 256];
