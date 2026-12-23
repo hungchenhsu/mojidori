@@ -70,7 +70,7 @@ fn list_backup_names(dir: &Path) -> Vec<String> {
         .collect()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_backup<R: Runtime>(
     app: AppHandle<R>,
     name: String,
@@ -79,12 +79,12 @@ pub fn save_backup<R: Runtime>(
     write_backup(&backups_dir(&app)?, &name, &content)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn load_backup<R: Runtime>(app: AppHandle<R>, name: String) -> Option<String> {
     read_backup(&backups_dir(&app).ok()?, &name)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_backup<R: Runtime>(app: AppHandle<R>, name: String) {
     if let Ok(dir) = backups_dir(&app) {
         remove_backup(&dir, &name);
@@ -94,7 +94,7 @@ pub fn delete_backup<R: Runtime>(app: AppHandle<R>, name: String) {
 /// All backup file names currently on disk, regardless of whether any
 /// session entry references them. The frontend uses this to find orphaned
 /// backups for recovery (see `src/orphans.ts`).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_backups<R: Runtime>(app: AppHandle<R>) -> Vec<String> {
     match backups_dir(&app) {
         Ok(dir) => list_backup_names(&dir),

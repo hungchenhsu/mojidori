@@ -62,6 +62,17 @@ pub struct Detection {
 
 /// Run chardetng over `bytes` and return its guess.
 fn detector_guess(bytes: &[u8]) -> &'static Encoding {
+    // chardetng answers UTF-8 for all valid UTF-8 except ASCII text with
+    // ISO-2022-JP escapes. Checking that first avoids scoring some twenty
+    // candidate encodings over the whole file for the most common case.
+    let may_be_iso_2022_jp = || bytes.is_ascii() && bytes.contains(&0x1B);
+    if std::str::from_utf8(bytes).is_ok() && !may_be_iso_2022_jp() {
+        return UTF_8;
+    }
+    run_detector(bytes)
+}
+
+fn run_detector(bytes: &[u8]) -> &'static Encoding {
     let mut detector = EncodingDetector::new();
     detector.feed(bytes, true);
     detector.guess(None, true)
@@ -873,6 +884,33 @@ mod tests {
         assert!(!looks_binary(text.as_bytes(), None));
         assert!(!looks_binary(&encode(text, "Big5", false).unwrap().0, None));
         assert!(!looks_binary(b"", None));
+    }
+
+    #[test]
+    fn the_utf8_shortcut_agrees_with_the_detector() {
+        let iso_2022_jp = encode("日本語", "ISO-2022-JP", false).unwrap().0;
+        assert_eq!(detector_guess(&iso_2022_jp), encoding_rs::ISO_2022_JP);
+        let long = "中文 mixed with ASCII\r\n".repeat(500);
+        let truncated = &long.as_bytes()[..long.len() - 24 * 7 - 23];
+        let samples: &[&[u8]] = &[
+            b"",
+            b"a",
+            b"plain ascii\n",
+            b"nul \0 inside",
+            b"color \x1b[31mred\x1b[0m",
+            b"\x1b$B",
+            &iso_2022_jp,
+            "é".as_bytes(),
+            "測試".as_bytes(),
+            "🚀 \u{1b}[0m".as_bytes(),
+            "\u{FEFF}bom".as_bytes(),
+            "\u{80}\u{9F}\u{FFFD}\u{10FFFF}".as_bytes(),
+            long.as_bytes(),
+            truncated,
+        ];
+        for sample in samples {
+            assert_eq!(detector_guess(sample), run_detector(sample), "{sample:?}");
+        }
     }
 
     /// Detection with no per-extension preference, as `search.rs` and any

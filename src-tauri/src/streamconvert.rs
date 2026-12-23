@@ -322,7 +322,7 @@ fn run_convert_loop(
 ///    rather than an error (PR #328's third round), since the conversion
 ///    itself already landed. Just fed by a temp file filled incrementally
 ///    instead of from one in-memory buffer.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn stream_convert_file(
     path: String,
     source_encoding: String,

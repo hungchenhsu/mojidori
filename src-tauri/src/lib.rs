@@ -326,7 +326,7 @@ pub struct SaveResult {
 /// stale, but the read itself stays bounded by `take` regardless of what
 /// the file has become by the time it runs — an accepted race, not a
 /// correctness guarantee for a file mutated mid-open.
-#[tauri::command]
+#[tauri::command(async)]
 fn open_document(
     path: String,
     encoding: Option<String>,
@@ -597,7 +597,7 @@ pub(crate) fn build_detection_explanation(
 /// path-based `std::fs::metadata` call before the open — the same
 /// single-open discipline `document_info_snapshot` (`docinfo.rs`, issue
 /// #254) generalizes to all three Document Info sections at once.
-#[tauri::command]
+#[tauri::command(async)]
 fn explain_detection(
     path: String,
     extension_encoding: Option<String>,
@@ -1246,7 +1246,7 @@ pub(crate) fn atomic_write(path: &std::path::Path, bytes: &[u8]) -> std::io::Res
 // command in this file, whose shape is dictated by the frontend's IPC call
 // (src/ipc.ts `saveDocument`), not by ordinary Rust API ergonomics.
 #[allow(clippy::too_many_arguments)]
-#[tauri::command]
+#[tauri::command(async)]
 fn save_document(
     path: String,
     content: String,
@@ -1538,6 +1538,12 @@ pub fn run() {
             }
             let _ = app.emit("mojidori://menu", event.id().0.as_str());
         })
+        // Commands that touch the disk or walk a whole document are
+        // `command(async)`: a plain one runs on the main thread, where a slow
+        // disk or a large file freezes the window. The frontend orders calls
+        // that depend on each other by awaiting them. `watch_file` and
+        // `unwatch_file` stay plain, because nobody awaits them and their
+        // order matters.
         .invoke_handler(tauri::generate_handler![
             open_document,
             explain_detection,

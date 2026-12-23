@@ -41,12 +41,12 @@ pub struct Session {
     pub active: usize,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn load_session<R: Runtime>(app: AppHandle<R>) -> Option<Session> {
     crate::store::read_json(&app, "session.json")
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_session<R: Runtime>(app: AppHandle<R>, session: Session) -> Result<(), String> {
     crate::store::write_json(&app, "session.json", &session)
 }
