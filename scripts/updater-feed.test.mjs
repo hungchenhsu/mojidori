@@ -11,17 +11,54 @@ import {
   decidePublish,
   orderCandidateTags,
   parseSemver,
+  signatureProblem,
 } from "./updater-feed.mjs";
 
 const SCRIPT = fileURLToPath(new URL("./updater-feed.mjs", import.meta.url));
 
+function signature(...fields) {
+  const comment = ["timestamp:1", "file:app.tar.gz", ...fields].join("\t");
+  const text = `untrusted comment: x\nAAAA\ntrusted comment: ${comment}\nBBBB\n`;
+  return Buffer.from(text).toString("base64");
+}
+
 function feed(version, pubDate = "2026-07-27T18:26:42.341Z") {
-  return { version, notes: "", pub_date: pubDate, platforms: {} };
+  const platforms = {
+    "darwin-aarch64": { signature: signature(`version:${version}`), url: "" },
+    "windows-x86_64": { signature: signature(`version:${version}`), url: "" },
+  };
+  return { version, notes: "", pub_date: pubDate, platforms };
 }
 
 function cmp(a, b) {
   return Math.sign(compareSemver(parseSemver(a), parseSemver(b)));
 }
+
+describe("signatureProblem", () => {
+  const withSignature = (value) => ({
+    version: "0.9.0",
+    platforms: { p: { signature: value } },
+  });
+
+  it("accepts signatures that name the version", () => {
+    expect(signatureProblem(feed("0.9.0"))).toBeNull();
+    expect(signatureProblem({ ...feed("0.9.0"), version: "v0.9.0" })).toBeNull();
+  });
+
+  it("finds a missing, different, or fake version", () => {
+    for (const value of [
+      undefined,
+      "",
+      signature(),
+      signature("version:0.9.1"),
+      signature("file:a-version:0.9.0"),
+      signature("version:0.9.1", "version:0.9.0"),
+    ]) {
+      expect(signatureProblem(withSignature(value))).toMatch(/does not name/);
+    }
+    expect(signatureProblem({ version: "0.9.0" })).toMatch(/no platforms/);
+  });
+});
 
 describe("compareSemver", () => {
   it("orders core versions numerically, not lexically", () => {
@@ -214,6 +251,20 @@ describe("CLI", () => {
     const invalid = run("should-publish", v8, bad);
     expect(invalid.status).toBe(1);
     expect(invalid.stderr).toMatch(/candidate/);
+  });
+
+  it("refuses a feed that installed apps would refuse", () => {
+    dir = mkdtempSync(join(tmpdir(), "updater-feed-"));
+    const v8 = write("v8.json", feed("0.8.0"));
+    const unsigned = feed("0.9.0");
+    unsigned.platforms["windows-x86_64"].signature = signature();
+    const v9 = write("v9.json", unsigned);
+
+    const refused = run("should-publish", v8, v9);
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toMatch(/windows-x86_64 does not name version 0\.9\.0/);
+    // What is already published doesn't matter to a run with nothing to do.
+    expect(run("should-publish", v9, v9).status).toBe(EXIT_SKIP);
   });
 
   it("prints ordered tags", () => {
