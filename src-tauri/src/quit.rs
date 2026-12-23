@@ -23,6 +23,7 @@ struct State {
     /// When the oldest quit that the frontend has not answered was requested.
     since: Option<Instant>,
     /// The user is being asked whether to quit without a backup.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     asking: bool,
 }
 

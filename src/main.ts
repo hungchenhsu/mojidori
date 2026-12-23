@@ -4370,9 +4370,6 @@ void getCurrentWindow().onCloseRequested(async (event) => {
   // Still restoring: nothing here is newer than what is on disk, and the
   // tab list isn't complete enough to write back.
   if (!startupGate.isOpen) return;
-  // Closing may take longer for a good reason (a running write, the backups,
-  // a question), so a second Quit must not give up on this window and skip
-  // the backups (quit.rs). With a hanging disk, giving up is the way out.
   // Asked again while the first request is still being handled: one flush
   // and one dialog are enough.
   if (closing) {
@@ -4380,6 +4377,9 @@ void getCurrentWindow().onCloseRequested(async (event) => {
     event.preventDefault();
     return;
   }
+  // Closing may take longer for a good reason (a running write, the backups,
+  // a question), so a second Quit must not give up on this window and skip
+  // the backups (quit.rs). With a hanging disk, giving up is the way out.
   if (!diskHangs) void quitAnswered().catch(() => {});
   closing = true;
   let closes = false;
