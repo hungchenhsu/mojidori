@@ -66,6 +66,7 @@ import {
   type OpenedDocument,
   type PaletteCommand,
   quitAnswered,
+  resumeFingerprint,
   type SessionData,
   type SessionFile,
 } from "./ipc";
@@ -94,6 +95,11 @@ import { lookupExtensionEncoding } from "./extensionEncodings";
 import { pushBack, pushFront } from "./chunkwindow";
 import { showCloseConfirm } from "./confirm";
 import { showLossySaveConfirm } from "./lossysave";
+import {
+  baselineToStore,
+  losesUndecodedBytes,
+  storedBaseline,
+} from "./restoredbaseline";
 import { showStaleFileConfirm } from "./stalefile";
 import { showDetectionCard } from "./detectcard";
 import { showDocumentInfo } from "./docinfo";
@@ -696,6 +702,7 @@ function collectSession(): SessionData {
     withBom: d.withBom,
     lineEnding: d.lineEnding,
     userReadOnly: d.userReadOnly,
+    ...baselineToStore(d),
   }));
   const active = sessionDocs.findIndex((d) => d.id === tabs.activeId);
   return { files, active: Math.max(active, 0) };
@@ -2338,6 +2345,18 @@ async function runSaveFlow(doc: Doc, saveAs: boolean): Promise<SaveFlowResult> {
   // a resolved `written: false`.
   let observedStale = false;
   try {
+    // Before anything below edits the buffer, so cancelling changes nothing.
+    if (losesUndecodedBytes({ malformed: doc.malformed, oldPath, path })) {
+      const proceed = await confirmDialog(
+        t("dialog.malformedSaveMessage", doc.title),
+        {
+          title: t("dialog.malformedSaveTitle"),
+          kind: "warning",
+          okLabel: t("dialog.malformedSaveConfirm"),
+        },
+      );
+      if (!proceed) return { written: false, stale: false };
+    }
     // ROADMAP.md v0.7 Track C "trim trailing whitespace on save"
     // (adversarial-review addition) [danger]: applied as a real editor edit
     // — never just to the outgoing `content` string below — so the buffer
@@ -2498,6 +2517,8 @@ async function runSaveFlow(doc: Doc, saveAs: boolean): Promise<SaveFlowResult> {
     // clearing this is unconditional on `written`, not on
     // completion.clearDirty.
     doc.missingOnDisk = false;
+    // What was written decodes cleanly, replacement characters included.
+    doc.malformed = false;
     recordOwnSave(path, result.fingerprint);
     // Checked before this flow's own Save As (below) reassigns doc.path —
     // true only if some concurrent flow already moved this doc to a
@@ -4379,14 +4400,14 @@ async function restoreFromBackup(
   }
   bumpUntitledCounter(title);
   if (file.path) void watchFile(file.path).catch(() => {});
-  return {
+  const doc: Doc = {
     id: nextId++,
     path: file.path,
     title,
     encoding: file.encoding,
     withBom: file.withBom ?? false,
     lineEnding: file.lineEnding || defaultLineEnding,
-    malformed: false,
+    ...storedBaseline(file),
     dirty: true,
     revision: 0,
     truncated: false,
@@ -4410,14 +4431,20 @@ async function restoreFromBackup(
     speculativeEncoding: null,
     backupName: file.backup,
     detectionHint: null,
-    // Restored from the hot-exit backup blob, not from a fresh disk read —
-    // there is no verified on-disk baseline for this tab's content this
-    // session, so the next save must skip the staleness check (issue #113)
-    // exactly like an untitled document's first save.
-    fingerprint: null,
     byteDriftChecked: false,
     buffer: editor.newBuffer(content, false, file.cursor ?? 0),
   };
+  // Not awaited: a file on an unreachable volume must not hold up startup.
+  // Until this answers, a save could at worst ask without need.
+  const saved = doc.fingerprint;
+  if (doc.path !== null && saved !== null) {
+    void resumeFingerprint(doc.path, saved)
+      .then((current) => {
+        if (doc.fingerprint === saved) doc.fingerprint = current;
+      })
+      .catch(() => {});
+  }
+  return doc;
 }
 
 /** Reopen the files from the previous session; missing files are skipped. */
