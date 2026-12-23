@@ -3302,7 +3302,7 @@ function showLineEndingMenu(anchor: HTMLElement): void {
  *  Copy Path and Reveal in Finder/Explorer need a real file on disk, so
  *  both are disabled for an untitled tab (doc.path === null). Reveal goes
  *  through the already-bundled opener plugin's revealItemInDir — the
- *  `opener:default` permission set already in capabilities/default.json
+ *  `opener:allow-reveal-item-in-dir` permission in capabilities/default.json
  *  documents allow-reveal-item-in-dir as included (see
  *  src-tauri/gen/schemas/desktop-schema.json), so no capability change was
  *  needed. Copy Path uses the standard navigator.clipboard Web API rather
