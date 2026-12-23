@@ -73,7 +73,8 @@ export function shouldPromptByteDrift(result: ByteDriftCheckResult): boolean {
  * version, which flipped the flag before the await): the one-per-session
  * ask is only consumed by a check that actually ran to a verdict, so a
  * transient failure is retried on the next save instead of silencing the
- * dialog for the rest of the session.
+ * dialog for the rest of the session. Declining doesn't spend it either:
+ * the next save would otherwise go ahead without asking.
  */
 export async function runByteDriftGate(
   doc: { byteDriftChecked: boolean },
@@ -87,7 +88,7 @@ export async function runByteDriftGate(
   } catch {
     return true;
   }
-  doc.byteDriftChecked = true;
-  if (!shouldPromptByteDrift(result)) return true;
-  return confirmDialog();
+  const proceed = !shouldPromptByteDrift(result) || (await confirmDialog());
+  if (proceed) doc.byteDriftChecked = true;
+  return proceed;
 }

@@ -237,7 +237,12 @@ export async function initPreferences(editor: EditorHandle): Promise<void> {
   } catch {
     // Fall back to defaults; preferences must never block startup.
   }
-  applyAll();
+  try {
+    applyAll();
+  } catch (error) {
+    // Same reason: without this, no tab would be restored.
+    console.error("Applying preferences failed:", error);
+  }
   systemDark.addEventListener("change", () => {
     if (current.theme === "system") applyTheme();
   });

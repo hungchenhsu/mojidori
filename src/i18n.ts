@@ -423,6 +423,8 @@ export interface Messages {
    *  audit #2). */
   "dialog.orphanScanFailedTitle": string;
   "dialog.orphanScanFailedMessage": string;
+  "dialog.damagedFilesTitle": string;
+  "dialog.damagedFilesMessage": (names: string[]) => string;
   /** Shown once, at startup, when takePendingFiles fails (main.ts) — the
    *  files an OS "Open With"/CLI invocation asked Mojidori to open never
    *  arrive, with no other feedback that anything was even requested
@@ -946,6 +948,9 @@ const en: Messages = {
   "dialog.orphanScanFailedMessage":
     "Mojidori couldn't check for backups left over from a previous session. " +
     "Nothing on disk was changed — restart Mojidori to try again.",
+  "dialog.damagedFilesTitle": "Some of Mojidori's own files were damaged",
+  "dialog.damagedFilesMessage": (names) =>
+    `Mojidori couldn't read them and started without them. They were kept in its settings folder as:\n\n${names.join("\n")}`,
   "dialog.pendingFilesFailedTitle": "Couldn't open requested files",
   "dialog.pendingFilesFailedMessage":
     "Mojidori couldn't retrieve the file(s) it was asked to open. Use File > " +
@@ -1387,6 +1392,9 @@ const zhTW: Messages = {
   "dialog.orphanScanFailedTitle": "備份掃描失敗",
   "dialog.orphanScanFailedMessage":
     "Mojidori 無法掃描前次工作階段遺留的備份。磁碟上的內容並未受影響，重新啟動 Mojidori 即可再試一次。",
+  "dialog.damagedFilesTitle": "Mojidori 的部分設定檔已損壞",
+  "dialog.damagedFilesMessage": (names) =>
+    `這些檔案無法讀取，Mojidori 這次不使用它們，並保留在設定資料夾中：\n\n${names.join("\n")}`,
   "dialog.pendingFilesFailedTitle": "無法開啟指定的檔案",
   "dialog.pendingFilesFailedMessage":
     "Mojidori 無法取得這次啟動要求開啟的檔案，請改用「檔案 > 開啟」手動開啟。",
@@ -1838,6 +1846,9 @@ const ja: Messages = {
   "dialog.orphanScanFailedMessage":
     "前回のセッションで残されたバックアップをスキャンできませんでした。ディスク上の" +
     "データは変更されていません。Mojidori を再起動すると再試行されます。",
+  "dialog.damagedFilesTitle": "Mojidori の設定ファイルの一部が壊れています",
+  "dialog.damagedFilesMessage": (names) =>
+    `読み込めなかったため、使用せずに起動しました。設定フォルダに次の名前で残してあります：\n\n${names.join("\n")}`,
   "dialog.pendingFilesFailedTitle": "指定されたファイルを開けませんでした",
   "dialog.pendingFilesFailedMessage":
     "起動時に開くよう指定されたファイルを取得できませんでした。「ファイル > 開く」" +
@@ -2275,6 +2286,9 @@ const zhCN: Messages = {
   "dialog.orphanScanFailedTitle": "备份扫描失败",
   "dialog.orphanScanFailedMessage":
     "Mojidori 无法扫描上次会话遗留的备份。磁盘上的内容未受影响，重新启动 Mojidori 即可重试。",
+  "dialog.damagedFilesTitle": "Mojidori 的部分设置文件已损坏",
+  "dialog.damagedFilesMessage": (names) =>
+    `这些文件无法读取，Mojidori 本次不使用它们，并保留在设置文件夹中：\n\n${names.join("\n")}`,
   "dialog.pendingFilesFailedTitle": "无法打开指定的文件",
   "dialog.pendingFilesFailedMessage":
     "Mojidori 无法获取本次启动要求打开的文件，请改用“文件 > 打开”手动打开。",

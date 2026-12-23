@@ -649,6 +649,12 @@ export function paletteCommands(locale: string): Promise<PaletteCommand[]> {
   return invoke<PaletteCommand[]>("palette_commands", { locale });
 }
 
+/** Names of the app's own files (such as preferences) that couldn't be read
+ *  at startup and were renamed, so nothing overwrites them. */
+export function takeDamagedFiles(): Promise<string[]> {
+  return invoke<string[]>("take_damaged_files");
+}
+
 /** Files queued by the OS (file association / CLI) before startup. */
 export function takePendingFiles(): Promise<string[]> {
   return invoke<string[]>("take_pending_files");

@@ -28,6 +28,52 @@ pub fn read_json<T: DeserializeOwned, R: Runtime>(app: &AppHandle<R>, file: &str
     read_json_from_path(&path)
 }
 
+/// Move `path` to `<name>.damaged` if it exists but isn't a valid `T`, and
+/// return the new name. Every reader treats such a file as missing, so the
+/// next write would replace it for good (issue #413). A copy from an
+/// earlier time is replaced.
+fn set_aside_if_damaged<T: DeserializeOwned>(path: &Path) -> Option<String> {
+    let damaged = match std::fs::read(path) {
+        Ok(bytes) => serde_json::from_slice::<T>(&bytes).is_err(),
+        Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+    };
+    if !damaged {
+        return None;
+    }
+    let name = format!("{}.damaged", path.file_name()?.to_string_lossy());
+    // A file that is only locked for a moment can't be moved either, and
+    // stays where it is.
+    std::fs::rename(path, path.with_file_name(&name)).ok()?;
+    Some(name)
+}
+
+/// Files that [`set_aside_damaged_files`] moved, until the frontend has
+/// asked for them.
+#[derive(Default)]
+pub struct DamagedFiles(std::sync::Mutex<Vec<String>>);
+
+/// Check the app's own files once, before anything reads them.
+pub fn set_aside_damaged_files<R: Runtime>(app: &AppHandle<R>) {
+    let Ok(dir) = app.path().app_config_dir() else {
+        return;
+    };
+    let moved = [
+        set_aside_if_damaged::<crate::prefs::Preferences>(&dir.join("preferences.json")),
+        set_aside_if_damaged::<crate::session::Session>(&dir.join("session.json")),
+        set_aside_if_damaged::<Vec<String>>(&dir.join("recent.json")),
+    ];
+    let state = app.state::<DamagedFiles>();
+    let mut list = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    list.extend(moved.into_iter().flatten());
+}
+
+/// The files that were damaged at startup, by their new names. Empty from
+/// the second call on, so a reloaded page doesn't report them again.
+#[tauri::command]
+pub fn take_damaged_files(state: tauri::State<DamagedFiles>) -> Vec<String> {
+    std::mem::take(&mut *state.0.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
 /// Serialize `value` as pretty JSON and write it to `path` atomically
 /// (temp file in the same directory, `fsync`, rename, then `fsync` the
 /// parent directory too — see `crate::atomic_write`). A crash or power
@@ -86,6 +132,33 @@ mod tests {
     struct Sample {
         name: String,
         count: u32,
+    }
+
+    #[test]
+    fn only_a_damaged_file_is_set_aside() {
+        let dir = crate::testutil::temp_path("mojidori-store-damaged-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("preferences.json");
+        let kept = dir.join("preferences.json.damaged");
+
+        assert_eq!(set_aside_if_damaged::<Sample>(&path), None, "missing");
+
+        let valid = br#"{"name":"a","count":1,"fromANewerVersion":true}"#;
+        std::fs::write(&path, valid).unwrap();
+        assert_eq!(set_aside_if_damaged::<Sample>(&path), None);
+        assert_eq!(std::fs::read(&path).unwrap(), valid);
+
+        for damaged in [&b""[..], b"{\"name\":\"a", b"{\"name\":1,\"count\":1}"] {
+            std::fs::write(&path, damaged).unwrap();
+            assert_eq!(
+                set_aside_if_damaged::<Sample>(&path).as_deref(),
+                Some("preferences.json.damaged")
+            );
+            assert!(!path.exists());
+            assert_eq!(std::fs::read(&kept).unwrap(), damaged);
+        }
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

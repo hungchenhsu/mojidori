@@ -59,6 +59,7 @@ import {
   syncClearRecentMenu,
   syncReadOnlyMenu,
   syncReopenClosedTabMenu,
+  takeDamagedFiles,
   takePendingFiles,
   unwatchFile,
   watchFile,
@@ -275,12 +276,8 @@ function scheduleTextStatsUpdate(): void {
 // folded into computeAndShowTextStats/scheduleTextStatsUpdate so each stays
 // focused on one status-bar segment, matching how the character-inspector
 // segment above already gets its own dedicated update call rather than
-// being merged into the text-stats one it happens to share a trigger with.
-// Unlike text stats, this never needs to distinguish "selection changed"
-// from "document changed" (the audit is always whole-document, never
-// selection-scoped — see editor.ts's `suspiciousCharCountOf`), so
-// recomputing on every onCursorMoved call (which fires on both) is a
-// harmless superset rather than a precision requirement.
+// being merged into the text-stats one. Unlike text stats, the selection has
+// no part in it, so it is recomputed after edits only.
 const SUSPICIOUS_DEBOUNCE_MS = 300;
 let suspiciousCharsTimer: number | null = null;
 
@@ -315,9 +312,8 @@ function scheduleSuspiciousCharsUpdate(): void {
 // normalization [danger]). Same cost class and shape as the suspicious-
 // chars segment just above (an O(document length) whole-document walk via
 // editor.ts's `isNonNfcOf`, so it needs its own debounce and hides for
-// large-file/truncated windows) and, like that segment, always
-// whole-document rather than selection-scoped, so recomputing on every
-// onCursorMoved call is a harmless superset.
+// large-file/truncated windows) and, like that segment, recomputed after
+// edits only.
 const NORMALIZATION_DEBOUNCE_MS = 300;
 let normalizationTimer: number | null = null;
 
@@ -377,13 +373,8 @@ function computeAndShowIndent(): void {
   updateIndentInfo(detected);
 }
 
-/** Debounced entry point mirroring `scheduleTextStatsUpdate` above. Like
- *  `scheduleSuspiciousCharsUpdate`, this never needs to distinguish
- *  "selection changed" from "document changed" (indentation detection is
- *  always whole-buffer, never selection-scoped), so recomputing on every
- *  onCursorMoved call (which fires on both) is a harmless superset rather
- *  than a precision requirement — same reasoning as that function's own
- *  doc comment in editor.ts. */
+/** Debounced entry point mirroring `scheduleTextStatsUpdate` above, but
+ *  for edits only, like `scheduleSuspiciousCharsUpdate`. */
 function scheduleIndentUpdate(): void {
   if (indentTimer !== null) window.clearTimeout(indentTimer);
   indentTimer = window.setTimeout(computeAndShowIndent, INDENT_DEBOUNCE_MS);
@@ -405,14 +396,16 @@ function onCursorMoved(line: number, column: number): void {
   updateCursor(line, column);
   updateCharInspector(characterBeforeCursor(editor.snapshot()));
   scheduleTextStatsUpdate();
-  scheduleSuspiciousCharsUpdate();
-  scheduleNormalizationStatusUpdate();
-  scheduleIndentUpdate();
 }
 
 const editor = createEditor(
   document.querySelector("#editor")!,
   () => {
+    // Whole-document scans that the selection has no part in. Also for
+    // appended chunks, unlike the rest.
+    scheduleSuspiciousCharsUpdate();
+    scheduleNormalizationStatusUpdate();
+    scheduleIndentUpdate();
     const doc = tabs.active;
     // Programmatic chunk appends must not mark read-only previews dirty.
     if (doc && !doc.truncated) {
@@ -763,7 +756,7 @@ function activate(id: number): void {
   stashActive();
   tabs.setActive(id);
   showActive();
-  persistSession();
+  sessionPersist.schedule();
 }
 
 function newTab(): void {
@@ -778,7 +771,7 @@ function cycleTab(offset: number): void {
   stashActive();
   tabs.cycle(offset);
   showActive();
-  persistSession();
+  sessionPersist.schedule();
 }
 
 /** An empty, never-edited, never-saved tab that can be silently replaced. */
@@ -4689,6 +4682,15 @@ async function restoreSession(): Promise<void> {
       kind: "warning",
     });
   }
+  void takeDamagedFiles()
+    .then((names) => {
+      if (names.length === 0) return;
+      return messageDialog(t("dialog.damagedFilesMessage", names), {
+        title: t("dialog.damagedFilesTitle"),
+        kind: "warning",
+      });
+    })
+    .catch(() => {});
 }
 
 // Single point of delivery for OS-provided files queued backend-side in

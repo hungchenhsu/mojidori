@@ -32,17 +32,34 @@ export interface SessionPersister {
    *  window-close handler instead awaits it to know the final write has
    *  landed before quitting. */
   persist(): Promise<void>;
+  /** Persist after a short pause, once for all calls in between. For
+   *  changes that are cheap to lose, such as which tab is active: every
+   *  write flushes the disk, and switching tabs shouldn't. Any `persist()`
+   *  in the meantime covers it. */
+  schedule(): void;
 }
 
 export function createSessionPersister<T>(opts: {
   collect: () => T;
   save: (session: T) => Promise<void>;
+  scheduleMs?: number;
 }): SessionPersister {
   const queue = createOpQueue();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function persist(): Promise<void> {
+    clearTimeout(timer);
+    timer = undefined;
+    const snapshot = opts.collect();
+    return queue.enqueue(() => opts.save(snapshot));
+  }
   return {
-    persist(): Promise<void> {
-      const snapshot = opts.collect();
-      return queue.enqueue(() => opts.save(snapshot));
+    persist,
+    schedule(): void {
+      // Not restarted by further calls, so steady switching still saves.
+      timer ??= setTimeout(() => {
+        // Best effort, like main.ts's persistSession.
+        persist().catch(() => {});
+      }, opts.scheduleMs ?? 1000);
     },
   };
 }
