@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const searchInFolder = vi.fn();
+const cancelSearch = vi.fn();
 const scanReplaceInFolder = vi.fn();
 const executeReplaceInFolder = vi.fn();
 vi.mock("./ipc", () => ({
+  cancelSearch: () => cancelSearch(),
   searchInFolder: (...args: unknown[]) =>
     (searchInFolder as (...a: unknown[]) => unknown)(...args),
   scanReplaceInFolder: (...args: unknown[]) =>
@@ -51,7 +53,7 @@ function results(
   matches: SearchMatch[],
   scanErrors: SearchScanError[] = [],
 ): SearchResults {
-  return { matches, truncated: false, filesScanned: matches.length, scanErrors };
+  return { matches, truncated: false, filesScanned: matches.length, scanErrors, cancelled: false };
 }
 
 async function openAndSearch(
@@ -346,6 +348,82 @@ describe("showFindInFiles — plain search generation guard (issue #215)", () =>
     await flush();
     expect(panel.querySelectorAll(".fif-item")).toHaveLength(1);
     searchInFolder.mockReset();
+  });
+});
+
+describe("showFindInFiles — stopping a search in the core", () => {
+  beforeEach(() => cancelSearch.mockReset());
+  afterEach(() => {
+    document.querySelector(".fif-overlay")?.remove();
+    searchInFolder.mockReset();
+    openDialog.mockReset();
+  });
+
+  /** Panel with a search for `query` that stays running until resolved. */
+  async function openWithRunningSearch(query: string) {
+    openDialog.mockResolvedValue("/some/folder");
+    const search = deferred<SearchResults>();
+    searchInFolder.mockReturnValueOnce(search.promise);
+    showFindInFiles(() => {});
+    const panel = document.querySelector(".fif-panel") as HTMLElement;
+    (panel.querySelector(".fif-folder") as HTMLButtonElement).click();
+    await flush();
+    const input = panel.querySelector('input[type="text"]') as HTMLInputElement;
+    input.value = query;
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    return { panel, input, search };
+  }
+
+  it("closing the panel stops the running search", async () => {
+    const { input, search } = await openWithRunningSearch("closed-query-416");
+    expect(cancelSearch).not.toHaveBeenCalled();
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(document.querySelector(".fif-overlay")).toBeNull();
+    expect(cancelSearch).toHaveBeenCalledTimes(1);
+
+    search.resolve({ ...results([]), cancelled: true });
+    await flush();
+    expect(findHistory()).not.toContain("closed-query-416");
+  });
+
+  it("closing after the search has finished stops nothing", async () => {
+    const { input, search } = await openWithRunningSearch("needle");
+    search.resolve(results([]));
+    await flush();
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(cancelSearch).not.toHaveBeenCalled();
+  });
+
+  it("editing the query stops the running search, once", async () => {
+    const { input } = await openWithRunningSearch("needle");
+    input.dispatchEvent(new Event("input"));
+    input.dispatchEvent(new Event("input"));
+    expect(cancelSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it("a cancelled result shows neither an error nor a match count", async () => {
+    const { panel, search } = await openWithRunningSearch("cancelled-query-416");
+    search.resolve({ ...results([]), cancelled: true });
+    await flush();
+    expect(panel.querySelector(".fif-status")?.textContent).toBe("");
+    expect(findHistory()).not.toContain("cancelled-query-416");
+  });
+
+  it("a replace preview stops the running search, whose result can't cover it", async () => {
+    const { panel, search } = await openWithRunningSearch("needle");
+    scanReplaceInFolder.mockResolvedValueOnce({
+      entries: [replaceScanEntry({ path: "/some/folder/a.txt" })],
+      scanErrors: [],
+      truncated: false,
+    });
+    (panel.querySelector(".fif-replace-button") as HTMLButtonElement).click();
+    expect(cancelSearch).toHaveBeenCalledTimes(1);
+    await flush();
+    search.resolve(results([{ path: "/some/folder/old.txt", line: 1, preview: "old" }]));
+    await flush();
+    expect(panel.querySelectorAll(".fif-replace-item")).toHaveLength(1);
+    expect(panel.querySelectorAll(".fif-item")).toHaveLength(0);
+    scanReplaceInFolder.mockReset();
   });
 });
 
@@ -917,6 +995,27 @@ describe("showFindInFiles — replace-in-files destructive confirm and execute",
     await flush();
 
     expect(searchInFolder).toHaveBeenCalledWith("/some/folder", "needle", false, false);
+    expect(panel.querySelectorAll(".fif-item")).toHaveLength(1);
+  });
+
+  it("the refresh after a replace gives way to a search started meanwhile", async () => {
+    const panel = await openAndPreview([replaceScanEntry({ path: "/some/folder/a.txt" })]);
+    confirmDialog.mockResolvedValue(true);
+    const execute = deferred<ReplaceExecuteEntry[]>();
+    executeReplaceInFolder.mockReturnValueOnce(execute.promise);
+    (panel.querySelector(".fif-replace-execute") as HTMLButtonElement).click();
+    await flush();
+
+    const search = deferred<SearchResults>();
+    searchInFolder.mockReturnValueOnce(search.promise);
+    const input = panel.querySelector('input[type="text"]') as HTMLInputElement;
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    execute.resolve([replaceExecEntry()]);
+    await flush();
+    expect(searchInFolder).toHaveBeenCalledTimes(1);
+
+    search.resolve(results([{ path: "/some/folder/a.txt", line: 1, preview: "new" }]));
+    await flush();
     expect(panel.querySelectorAll(".fif-item")).toHaveLength(1);
   });
 });

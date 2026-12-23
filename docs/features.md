@@ -88,7 +88,8 @@ folder, in one pass, with a review step before anything is written.
   target encoding, target line ending, or both. Scanning is a dry run —
   every file is classified (convertible, already at target, would lose
   characters, undecodable, or too large) before you commit, and
-  convertible files can be deselected individually. Writes one atomic
+  convertible files can be deselected individually. A file that changed
+  after the scan is listed instead of converted. Writes one atomic
   file at a time; an open tab is untouched and picks up the change
   afterward.
 - **Limits:** files over the large-file threshold (10 MB) are reported

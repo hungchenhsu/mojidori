@@ -7,6 +7,7 @@ mod comparepreview;
 mod docinfo;
 mod encoding;
 mod filemeta;
+mod folderwalk;
 mod fsguard;
 // Fuzz-only content (PRNG, representable-text generators, and the fuzz
 // tests themselves) -- nothing in this module is used outside `cargo
@@ -1615,6 +1616,7 @@ pub fn run() {
             recent::add_recent_file,
             recent::clear_recent_files,
             search::search_in_folder,
+            search::cancel_search,
             replaceinfiles::scan_replace_in_folder,
             replaceinfiles::execute_replace_in_folder,
             backup::save_backup,

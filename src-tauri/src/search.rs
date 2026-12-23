@@ -7,24 +7,43 @@
 //! the same file.
 
 use crate::encoding;
+use crate::folderwalk::{collect_files, ScanError};
 use crate::linebreak;
 use serde::Serialize;
 use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use tauri::{AppHandle, Runtime};
 
-const SKIP_DIRS: &[&str] = &[
-    ".git",
-    ".hg",
-    ".svn",
-    "node_modules",
-    "target",
-    "dist",
-    "build",
-];
 const MAX_FILE_SIZE: u64 = 5 * 1024 * 1024;
 const MAX_RESULTS: usize = 500;
 const MAX_PREVIEW_CHARS: usize = 200;
+const MAX_WORKERS: usize = 4;
+/// Files handed to the workers at a time. Results are merged in file order
+/// after each group, so this also bounds the work past the result cap.
+const FILES_PER_GROUP: usize = 64;
+
+/// Which searches should stop. Ids come from the frontend and only grow, so
+/// a message that arrives late can never stop a search newer than itself.
+struct Cancellation(AtomicU64);
+
+static CANCELLATION: Cancellation = Cancellation(AtomicU64::new(0));
+
+impl Cancellation {
+    /// Search `id` begins; every older one stops.
+    fn start(&self, id: u64) {
+        self.0.fetch_max(id, Ordering::Relaxed);
+    }
+
+    /// Stop search `id` and every older one.
+    fn cancel(&self, id: u64) {
+        self.0.fetch_max(id.saturating_add(1), Ordering::Relaxed);
+    }
+
+    fn is_cancelled(&self, id: u64) -> bool {
+        self.0.load(Ordering::Relaxed) > id
+    }
+}
 
 #[derive(Serialize, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -34,36 +53,7 @@ pub struct SearchMatch {
     pub preview: String,
 }
 
-/// A directory, entry, or queued file that could not be scanned — recorded
-/// instead of silently skipped. Three generations of the same fix: issue
-/// #130 covers the walk itself failing to read a directory or entry (the
-/// same fix issue #116 applied to `batch.rs::collect_files`; the two walks
-/// are twin implementations, see that module's doc comment); issue #211
-/// extends this to a file the walk *did* queue successfully but that
-/// [`read_bounded_or_scan_error`] could no longer open, read, or that grew
-/// past `MAX_FILE_SIZE` by the time the scan loop reached it; issue #214
-/// extends it again to a file that opened and read fine but whose bytes
-/// didn't *decode* cleanly (`encoding::DecodedText::malformed`) — mirroring
-/// `replaceinfiles.rs::execute_one`'s `STATUS_DECODE_ERROR` handling of the
-/// same flag, since a malformed decode's content is real text interleaved
-/// with U+FFFD standing in for whatever bytes didn't decode, and neither a
-/// "no match" nor a match found in it can be trusted (ARCHITECTURE.md's
-/// hard constraint that decode errors must be surfaced, never silently
-/// rendered as if the text were fine). `path` is the containing directory
-/// when the directory listing itself failed (`read_dir`), the specific
-/// entry's own path when only its metadata lookup failed, or the specific
-/// file's path for a post-walk read/oversize/decode failure; `message` is
-/// the OS error text (e.g. "Permission denied (os error 13)"), a
-/// description of the size cap for oversize, or the detected encoding name
-/// for a decode failure.
-#[derive(Serialize, Debug, Clone, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct ScanError {
-    pub path: String,
-    pub message: String,
-}
-
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchResults {
     pub matches: Vec<SearchMatch>,
@@ -87,58 +77,9 @@ pub struct SearchResults {
     /// failing to open is a harder failure than this — `search_in_folder`
     /// returns `Err` outright instead of an empty-looking result.
     pub scan_errors: Vec<ScanError>,
-}
-
-fn collect_files(dir: &Path, files: &mut Vec<PathBuf>, scan_errors: &mut Vec<ScanError>) {
-    let entries = match std::fs::read_dir(dir) {
-        Ok(entries) => entries,
-        Err(e) => {
-            scan_errors.push(ScanError {
-                path: dir.to_string_lossy().into_owned(),
-                message: e.to_string(),
-            });
-            return;
-        }
-    };
-    for entry in entries {
-        let entry = match entry {
-            Ok(entry) => entry,
-            Err(e) => {
-                // The OS returned an entry-less error mid-iteration (rare
-                // transient I/O failure) — no path to report beyond the
-                // directory being walked.
-                scan_errors.push(ScanError {
-                    path: dir.to_string_lossy().into_owned(),
-                    message: e.to_string(),
-                });
-                continue;
-            }
-        };
-        let path = entry.path();
-        let meta = match entry.metadata() {
-            Ok(meta) => meta,
-            Err(e) => {
-                scan_errors.push(ScanError {
-                    path: path.to_string_lossy().into_owned(),
-                    message: e.to_string(),
-                });
-                continue;
-            }
-        };
-        if path.is_symlink() {
-            continue;
-        }
-        if meta.is_dir() {
-            let name = entry.file_name();
-            let name = name.to_string_lossy();
-            if name.starts_with('.') || SKIP_DIRS.contains(&name.as_ref()) {
-                continue;
-            }
-            collect_files(&path, files, scan_errors);
-        } else if meta.is_file() && meta.len() <= MAX_FILE_SIZE {
-            files.push(path);
-        }
-    }
+    /// A newer search or closing the panel stopped this one, so everything
+    /// above is empty and means nothing.
+    pub cancelled: bool,
 }
 
 /// Read at most `MAX_FILE_SIZE + 1` bytes from `file` — bounds memory use
@@ -209,108 +150,140 @@ fn search_text(text: &str, matcher: &regex::Regex, path: &str, out: &mut Vec<Sea
     }
 }
 
-/// Pure, app-independent core behind the [`search_in_folder`] command
-/// (issue #178): kept separate so tests can drive it directly with an
-/// explicit `extension_encodings` table instead of needing a live Tauri
-/// `AppHandle` — mirrors `replaceinfiles.rs`'s identical
-/// `scan_replace_in_folder`/`scan_replace_in_folder_with_extensions` split
-/// (see that module for the full rationale, including the `store.rs`
-/// precedent this follows). `extension_encodings` is looked up per file
-/// via `prefs::extension_encoding_for`, exactly like
-/// `replaceinfiles::scan_one_file`, since one folder walk can visit files
-/// of many different extensions where `open_document` only ever opens one.
-pub fn search_in_folder_with_extensions(
+/// Search one file. `Ok(None)` means it isn't text, so it was left out.
+fn search_file(
+    path: &Path,
+    matcher: &regex::Regex,
+    extension_encodings: &[(String, String)],
+) -> Result<Option<Vec<SearchMatch>>, ScanError> {
+    let bytes = read_bounded_or_scan_error(path)?;
+    let ext_hint = crate::prefs::extension_encoding_for(extension_encodings, path);
+    if encoding::looks_binary(&bytes, ext_hint.as_deref()) {
+        return Ok(None);
+    }
+    let decoded = encoding::decode_auto_with_extension(&bytes, ext_hint.as_deref());
+    // Issue #214: text with U+FFFD standing in for undecodable bytes can't
+    // be trusted for a match or for "no match", so it is reported instead
+    // of searched, as `replaceinfiles::execute_one` does.
+    if decoded.malformed {
+        return Err(ScanError::new(
+            path,
+            format!(
+                "File does not decode cleanly as {}; skipped, not searched",
+                decoded.encoding
+            ),
+        ));
+    }
+    let mut matches = Vec::new();
+    search_text(
+        &decoded.content,
+        matcher,
+        &path.to_string_lossy(),
+        &mut matches,
+    );
+    Ok(Some(matches))
+}
+
+/// `items` mapped by a few threads, results in the same order. A panic is
+/// returned as an error: the frontend would otherwise wait for an answer
+/// forever.
+fn map_in_parallel<T: Sync, R: Send>(
+    items: &[T],
+    map: impl Fn(&T) -> R + Sync,
+) -> Result<Vec<R>, String> {
+    let workers = std::thread::available_parallelism().map_or(1, |n| n.get().min(MAX_WORKERS));
+    let share = items.len().div_ceil(workers).max(1);
+    let map = &map;
+    std::thread::scope(|scope| {
+        let threads: Vec<_> = items
+            .chunks(share)
+            .map(|part| {
+                std::thread::Builder::new()
+                    .spawn_scoped(scope, move || part.iter().map(map).collect::<Vec<_>>())
+            })
+            .collect();
+        // Join all of them before looking at the results: the scope itself
+        // panics if a thread that panicked is left over.
+        let parts: Vec<Result<Vec<R>, String>> = threads
+            .into_iter()
+            .map(|thread| {
+                thread
+                    .map_err(|e| format!("Search failed: {e}"))?
+                    .join()
+                    .map_err(|_| "Search failed unexpectedly".to_string())
+            })
+            .collect();
+        let parts: Result<Vec<_>, _> = parts.into_iter().collect();
+        parts.map(|parts| parts.into_iter().flatten().collect())
+    })
+}
+
+/// App-independent core behind the [`search_in_folder`] command, so tests can
+/// pass an `extension_encodings` table (issue #178) and their own
+/// `is_cancelled`, which is asked before each file, both while listing the
+/// folder and while searching.
+fn search_in_folder_with_extensions(
     folder: String,
     query: String,
     case_sensitive: bool,
     use_regex: bool,
     extension_encodings: &[(String, String)],
+    is_cancelled: impl Fn() -> bool + Sync,
 ) -> Result<SearchResults, String> {
     if query.is_empty() {
-        return Ok(SearchResults {
-            matches: Vec::new(),
-            truncated: false,
-            files_scanned: 0,
-            scan_errors: Vec::new(),
-        });
+        return Ok(SearchResults::default());
     }
     // The same matcher Replace in Files uses, so both features agree on what
     // counts as a match, including which letters are equal when case is
     // ignored.
     let matcher = crate::replaceinfiles::build_matcher(&query, case_sensitive, use_regex)?;
+    let cancelled = || SearchResults {
+        cancelled: true,
+        ..Default::default()
+    };
 
-    // Fail closed if the root folder itself can't even be listed (doesn't
-    // exist, permissions revoked, vanished) — issue #130, mirroring
-    // batch.rs's identical `scan_batch_conversion` guard for issue #116. An
-    // empty result would look indistinguishable from "genuinely no
-    // matches" and hand the user false confidence that a search term is
-    // absent from the whole project when really the search never ran at
-    // all. This is deliberately a harder failure than a nested
-    // subdirectory hitting the same error inside `collect_files` below,
-    // which instead records the error and keeps searching whatever the
-    // rest of the tree can still offer.
-    std::fs::read_dir(&folder).map_err(|e| format!("Cannot read folder {folder}: {e}"))?;
+    let walk = collect_files(&folder, |_, meta| {
+        if is_cancelled() {
+            return Err("Search cancelled".to_string());
+        }
+        Ok(meta.len() <= MAX_FILE_SIZE)
+    });
+    if is_cancelled() {
+        return Ok(cancelled());
+    }
+    let walk = walk?;
 
-    let mut files = Vec::new();
-    let mut scan_errors = Vec::new();
-    collect_files(Path::new(&folder), &mut files, &mut scan_errors);
-
-    let mut matches = Vec::new();
-    let mut files_scanned = 0usize;
-    for file in &files {
-        let bytes = match read_bounded_or_scan_error(file) {
-            Ok(bytes) => bytes,
-            Err(e) => {
-                scan_errors.push(e);
-                continue;
+    let mut results = SearchResults {
+        scan_errors: walk.scan_errors,
+        ..Default::default()
+    };
+    for group in walk.files.chunks(FILES_PER_GROUP) {
+        let outcomes = map_in_parallel(group, |path| {
+            if is_cancelled() {
+                return Ok(None);
             }
-        };
-        let ext_hint = crate::prefs::extension_encoding_for(extension_encodings, file);
-        if encoding::looks_binary(&bytes, ext_hint.as_deref()) {
-            continue;
+            search_file(path, &matcher, extension_encodings)
+        })?;
+        if is_cancelled() {
+            return Ok(cancelled());
         }
-        let decoded = encoding::decode_auto_with_extension(&bytes, ext_hint.as_deref());
-        // Issue #214: a decode that doesn't come back clean must not be
-        // searched at all -- `decoded.content` for a malformed decode is
-        // real text interleaved with U+FFFD standing in for whatever
-        // bytes didn't decode, so neither a "no match" nor a match found
-        // in it can be trusted. This mirrors
-        // `replaceinfiles::execute_one`'s `STATUS_DECODE_ERROR` handling
-        // of the same `decoded.malformed` flag; ARCHITECTURE.md's hard
-        // constraint ("decode errors must be surfaced, never silently
-        // rendered as if the text were fine") applies to a read-only
-        // search exactly as it does to a write. Recorded as a
-        // `ScanError`, like every other reason a queued file didn't get
-        // searched, rather than a distinct field -- the frontend's
-        // generic `renderScanErrors` already surfaces any entry here
-        // without needing to know why.
-        if decoded.malformed {
-            scan_errors.push(ScanError {
-                path: file.to_string_lossy().into_owned(),
-                message: format!(
-                    "File does not decode cleanly as {}; skipped, not searched",
-                    decoded.encoding
-                ),
-            });
-            continue;
-        }
-        files_scanned += 1;
-        search_text(
-            &decoded.content,
-            &matcher,
-            &file.to_string_lossy(),
-            &mut matches,
-        );
-        if matches.len() >= MAX_RESULTS {
-            break;
+        for outcome in outcomes {
+            match outcome {
+                Err(e) => results.scan_errors.push(e),
+                Ok(None) => {}
+                Ok(Some(found)) => {
+                    results.files_scanned += 1;
+                    let room = MAX_RESULTS - results.matches.len();
+                    results.matches.extend(found.into_iter().take(room));
+                    if results.matches.len() >= MAX_RESULTS {
+                        results.truncated = true;
+                        return Ok(results);
+                    }
+                }
+            }
         }
     }
-    Ok(SearchResults {
-        truncated: matches.len() >= MAX_RESULTS,
-        matches,
-        files_scanned,
-        scan_errors,
-    })
+    Ok(results)
 }
 
 /// Tauri command wrapper: resolves the per-extension encoding preference
@@ -320,6 +293,8 @@ pub fn search_in_folder_with_extensions(
 /// not sent by the frontend, so no frontend call site needs to change for
 /// this to take effect (same mechanism `replaceinfiles::
 /// scan_replace_in_folder` already uses).
+///
+/// `search_id` stops every search with a lower one; see [`Cancellation`].
 #[tauri::command(async)]
 pub fn search_in_folder<R: Runtime>(
     app: AppHandle<R>,
@@ -327,7 +302,9 @@ pub fn search_in_folder<R: Runtime>(
     query: String,
     case_sensitive: bool,
     use_regex: bool,
+    search_id: u64,
 ) -> Result<SearchResults, String> {
+    CANCELLATION.start(search_id);
     let extension_encodings = crate::prefs::current(&app).extension_encodings;
     search_in_folder_with_extensions(
         folder,
@@ -335,12 +312,38 @@ pub fn search_in_folder<R: Runtime>(
         case_sensitive,
         use_regex,
         &extension_encodings,
+        || CANCELLATION.is_cancelled(search_id),
     )
+}
+
+/// Stop the search with this id, and any older one, if still running.
+#[tauri::command]
+pub fn cancel_search(search_id: u64) {
+    CANCELLATION.cancel(search_id);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
+
+    // Most tests here never cancel.
+    fn search_in_folder_with_extensions(
+        folder: String,
+        query: String,
+        case_sensitive: bool,
+        use_regex: bool,
+        extension_encodings: &[(String, String)],
+    ) -> Result<SearchResults, String> {
+        super::search_in_folder_with_extensions(
+            folder,
+            query,
+            case_sensitive,
+            use_regex,
+            extension_encodings,
+            || false,
+        )
+    }
 
     fn fixture_dir(name: &str) -> PathBuf {
         let dir =
@@ -348,6 +351,109 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn a_panic_in_a_search_thread_becomes_an_error() {
+        let items: Vec<u32> = (0..100).collect();
+        assert_eq!(map_in_parallel(&items, |n| n + 1).unwrap()[99], 100);
+        assert!(map_in_parallel(&items, |n| assert!(*n < 50)).is_err());
+    }
+
+    #[test]
+    fn a_newer_search_or_a_cancel_stops_only_older_searches() {
+        let searches = Cancellation(AtomicU64::new(0));
+        searches.start(5);
+        assert!(!searches.is_cancelled(5));
+        searches.start(6);
+        assert!(searches.is_cancelled(5));
+        assert!(!searches.is_cancelled(6));
+        // Messages for the old search that arrive late.
+        searches.start(5);
+        searches.cancel(5);
+        assert!(!searches.is_cancelled(6));
+        searches.cancel(6);
+        assert!(searches.is_cancelled(6));
+        searches.start(7);
+        assert!(!searches.is_cancelled(7));
+    }
+
+    #[test]
+    fn a_cancelled_search_stops_between_files_without_an_error() {
+        let dir = fixture_dir("cancel");
+        let total = FILES_PER_GROUP * 3;
+        for i in 0..total {
+            std::fs::write(dir.join(format!("{i:03}.txt")), "needle\n").unwrap();
+        }
+        // Asked once per file listed, once after listing, then once per file
+        // searched: stop at the third listed, and early in the search.
+        for stop_at in [3, total + 1 + 5] {
+            let asked = AtomicU64::new(0);
+            let results = super::search_in_folder_with_extensions(
+                dir.to_string_lossy().into_owned(),
+                "needle".into(),
+                true,
+                false,
+                &[],
+                || asked.fetch_add(1, Ordering::Relaxed) >= stop_at as u64,
+            )
+            .unwrap();
+            assert!(results.cancelled);
+            assert!(results.matches.is_empty() && results.scan_errors.is_empty());
+            let asked = asked.into_inner() as usize;
+            assert!(
+                asked <= stop_at + FILES_PER_GROUP + 1,
+                "went on after being stopped at {stop_at}: asked {asked} times"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The parallel search must give what searching the walk's files one by
+    /// one gives: same order, same cap, and nothing counted past the cap.
+    #[test]
+    fn parallel_results_equal_a_one_by_one_search() {
+        for (name, files, lines) in [("small", 150, 2), ("capped", 150, 7)] {
+            let dir = fixture_dir(&format!("order-{name}"));
+            for i in 0..files {
+                // Uneven sizes, so threads finish out of order.
+                let mut text = "filler\n".repeat((i * 37 % 11) * 200);
+                text.push_str(&format!("needle {i}\n").repeat(lines));
+                std::fs::write(dir.join(format!("{i:03}.txt")), text).unwrap();
+                if i % 10 == 0 {
+                    // A stray lead byte after a UTF-8 BOM: reported.
+                    let bad = [0xEF, 0xBB, 0xBF, b'a', 0xFF];
+                    std::fs::write(dir.join(format!("{i:03}-bad.txt")), bad).unwrap();
+                }
+            }
+            let folder = dir.to_string_lossy().into_owned();
+            let matcher = crate::replaceinfiles::build_matcher("needle", true, false).unwrap();
+            let mut expected = SearchResults::default();
+            for path in collect_files(&folder, |_, _| Ok(true)).unwrap().files {
+                match search_file(&path, &matcher, &[]) {
+                    Err(e) => expected.scan_errors.push(e),
+                    Ok(found) => {
+                        expected.files_scanned += 1;
+                        expected.matches.extend(found.unwrap());
+                    }
+                }
+                if expected.matches.len() >= MAX_RESULTS {
+                    expected.matches.truncate(MAX_RESULTS);
+                    expected.truncated = true;
+                    break;
+                }
+            }
+            let actual =
+                search_in_folder_with_extensions(folder, "needle".into(), true, false, &[])
+                    .unwrap();
+            assert_eq!(actual.truncated, name == "capped");
+            assert!(!actual.scan_errors.is_empty());
+            assert_eq!(actual.matches, expected.matches);
+            assert_eq!(actual.files_scanned, expected.files_scanned);
+            assert_eq!(actual.scan_errors, expected.scan_errors);
+            assert_eq!(actual.truncated, expected.truncated);
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 
     #[test]

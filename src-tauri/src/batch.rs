@@ -45,9 +45,14 @@
 //! it from the line-ending change they actually asked for. `byte_drift`
 //! now covers both cases; see `BatchEntry::byte_drift`'s doc comment.
 //!
-//! Folder walking mirrors `search.rs`'s find-in-files traversal (same
-//! `SKIP_DIRS`, same dotdir/symlink skip rules) so batch conversion never
-//! descends into VCS metadata or dependency trees either.
+//! Folder walking is shared with find and replace in files
+//! (`folderwalk.rs`), so batch conversion never descends into VCS metadata or
+//! dependency trees either.
+//!
+//! Dry run -> convert continuity: each entry carries the file's
+//! [`Fingerprint`] from the scan, the frontend sends it back in
+//! [`BatchConvertTarget`], and a file that no longer matches is reported
+//! instead of converted, as in `replaceinfiles.rs`.
 //!
 //! Data-integrity invariant this module exists to protect (see
 //! `convert_one`): a converted file's *line endings* are never touched
@@ -72,23 +77,13 @@
 //! `target_encoding == "keep"`.
 
 use crate::encoding;
+use crate::folderwalk::{collect_files, ScanError};
 use crate::fsguard::Fingerprint;
 use encoding_rs::Encoding;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use tauri::{AppHandle, Runtime};
-
-/// Directory names never descended into — matches `search.rs::SKIP_DIRS`.
-const SKIP_DIRS: &[&str] = &[
-    ".git",
-    ".hg",
-    ".svn",
-    "node_modules",
-    "target",
-    "dist",
-    "build",
-];
 
 /// Files above this size are reported as `tooLarge` and skipped, matching
 /// the editor's own large-file threshold: a batch tool has no business
@@ -168,18 +163,10 @@ pub struct BatchEntry {
     /// way it would for `alreadyTarget`. `undecodable`/`tooLarge` entries
     /// never reach a decode at all, so it's always `false` for those too.
     pub byte_drift: bool,
-}
-
-/// A directory or entry the walk could not read at all — recorded instead
-/// of silently skipped (issue #116). `path` is the containing directory
-/// when the directory listing itself failed (`read_dir`), or the specific
-/// entry's own path when only its metadata lookup failed; `message` is the
-/// OS error text (e.g. "Permission denied (os error 13)").
-#[derive(Serialize, Debug, Clone, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct ScanError {
-    pub path: String,
-    pub message: String,
+    /// The file as this scan read it, opaque to the frontend; sent back as
+    /// [`BatchConvertTarget::expected_fingerprint`]. `None` for a file
+    /// that was never decoded.
+    pub fingerprint: Option<Fingerprint>,
 }
 
 #[derive(Serialize, Debug)]
@@ -203,6 +190,43 @@ pub struct BatchConvertResult {
     pub path: String,
     pub ok: bool,
     pub message: String,
+    /// The file is no longer the one the scan read, so it was left alone.
+    pub changed_since_scan: bool,
+}
+
+impl BatchConvertResult {
+    fn ok(path: &str, message: &str) -> Self {
+        Self {
+            path: path.to_string(),
+            ok: true,
+            message: message.to_string(),
+            changed_since_scan: false,
+        }
+    }
+
+    fn failed(path: &str, message: impl Into<String>) -> Self {
+        Self {
+            path: path.to_string(),
+            ok: false,
+            message: message.into(),
+            changed_since_scan: false,
+        }
+    }
+
+    fn changed(path: &str, message: &str) -> Self {
+        Self {
+            changed_since_scan: true,
+            ..Self::failed(path, message)
+        }
+    }
+}
+
+/// One file to convert, with the fingerprint its scan entry carried.
+#[derive(Deserialize, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct BatchConvertTarget {
+    pub path: String,
+    pub expected_fingerprint: Option<Fingerprint>,
 }
 
 /// True when `path`'s extension (lowercased) is in `extensions`; an empty
@@ -219,87 +243,6 @@ fn extension_matches(path: &Path, extensions: &[String]) -> bool {
     };
     let ext = ext.to_string_lossy().to_lowercase();
     extensions.contains(&ext)
-}
-
-/// Recursively collect files under `dir` matching `extensions`, skipping
-/// dotdirs/`SKIP_DIRS`/symlinks exactly as `search.rs::collect_files`
-/// does. Bails with `Err` the moment the running total would exceed
-/// `limit` — before descending further — so pointing this at a huge tree
-/// fails fast instead of enumerating it all first.
-///
-/// Issue #116: a subdirectory that can't be listed, or an entry whose
-/// metadata can't be read, used to be silently skipped — the dry-run
-/// report would look complete while quietly missing an entire subtree.
-/// Both failures are now pushed onto `scan_errors` and the walk continues
-/// with whatever it *can* read, rather than aborting the whole scan over
-/// one bad subtree (that would throw away legitimate results from
-/// unrelated siblings) or pretending nothing was missed. The root
-/// directory itself failing this same `read_dir` call is handled
-/// differently — see `scan_with_limit`, which checks the root before ever
-/// calling this function and fails the whole command closed instead.
-fn collect_files(
-    dir: &Path,
-    extensions: &[String],
-    limit: usize,
-    files: &mut Vec<PathBuf>,
-    scan_errors: &mut Vec<ScanError>,
-) -> Result<(), String> {
-    let entries = match std::fs::read_dir(dir) {
-        Ok(entries) => entries,
-        Err(e) => {
-            scan_errors.push(ScanError {
-                path: dir.to_string_lossy().into_owned(),
-                message: e.to_string(),
-            });
-            return Ok(());
-        }
-    };
-    for entry in entries {
-        let entry = match entry {
-            Ok(entry) => entry,
-            Err(e) => {
-                // The OS returned an entry-less error mid-iteration (rare
-                // transient I/O failure) — no path to report beyond the
-                // directory being walked.
-                scan_errors.push(ScanError {
-                    path: dir.to_string_lossy().into_owned(),
-                    message: e.to_string(),
-                });
-                continue;
-            }
-        };
-        let path = entry.path();
-        let meta = match entry.metadata() {
-            Ok(meta) => meta,
-            Err(e) => {
-                scan_errors.push(ScanError {
-                    path: path.to_string_lossy().into_owned(),
-                    message: e.to_string(),
-                });
-                continue;
-            }
-        };
-        if path.is_symlink() {
-            continue;
-        }
-        if meta.is_dir() {
-            let name = entry.file_name();
-            let name = name.to_string_lossy();
-            if name.starts_with('.') || SKIP_DIRS.contains(&name.as_ref()) {
-                continue;
-            }
-            collect_files(&path, extensions, limit, files, scan_errors)?;
-        } else if meta.is_file() && extension_matches(&path, extensions) {
-            files.push(path);
-            if files.len() > limit {
-                return Err(format!(
-                    "Too many files to scan (more than {limit}); choose a smaller or \
-                     more specific folder."
-                ));
-            }
-        }
-    }
-    Ok(())
 }
 
 /// Resolve a `target_encoding` argument to `None` (`"keep"`: use each
@@ -325,12 +268,23 @@ fn validate_line_ending(line_ending: &str) -> Result<(), String> {
     }
 }
 
+/// Entry for a file whose content was never decoded.
+fn unread_entry(path: &Path, status: &str) -> BatchEntry {
+    BatchEntry {
+        path: path.to_string_lossy().into_owned(),
+        detected: String::new(),
+        status: status.to_string(),
+        line_ending: String::new(),
+        byte_drift: false,
+        fingerprint: None,
+    }
+}
+
 /// Open `path` once and run the fast metadata size check used by
 /// `classify_file`'s scan-side guard, but read no bytes yet — the
 /// scan-side counterpart to [`open_for_conversion`] (issue #117), except it
-/// returns a terminal [`BatchEntry`] directly (`classify_file` never fails
-/// the way `execute_batch_conversion` can) and captures no [`Fingerprint`]:
-/// a dry-run scan has nothing to later commit against. Split out from
+/// fails with the entry's final `STATUS_*` (`classify_file` never fails
+/// the way `execute_batch_conversion` can). Split out from
 /// [`classify_file`] so a test can grow the file behind the returned
 /// handle (through a second, independent handle to the same path) before
 /// ever calling [`take_bounded`] on it, deterministically exercising the
@@ -344,32 +298,13 @@ fn validate_line_ending(line_ending: &str) -> Result<(), String> {
 /// that passes this check can still grow past `MAX_FILE_SIZE` before
 /// [`take_bounded`] actually runs — that call, not this metadata, is what
 /// bounds the real memory use (see `classify_file`).
-fn open_for_classification(path: &Path) -> Result<std::fs::File, BatchEntry> {
-    let path_str = path.to_string_lossy().into_owned();
-    let file = std::fs::File::open(path).map_err(|_| BatchEntry {
-        path: path_str.clone(),
-        detected: String::new(),
-        status: STATUS_UNDECODABLE.to_string(),
-        line_ending: String::new(),
-        byte_drift: false,
-    })?;
-    let meta = file.metadata().map_err(|_| BatchEntry {
-        path: path_str.clone(),
-        detected: String::new(),
-        status: STATUS_UNDECODABLE.to_string(),
-        line_ending: String::new(),
-        byte_drift: false,
-    })?;
+fn open_for_classification(path: &Path) -> Result<std::fs::File, &'static str> {
+    let file = std::fs::File::open(path).map_err(|_| STATUS_UNDECODABLE)?;
+    let meta = file.metadata().map_err(|_| STATUS_UNDECODABLE)?;
     // Fast path only (see doc comment above): lets an already-oversized
     // file fail before attempting any read at all.
     if meta.len() > MAX_FILE_SIZE {
-        return Err(BatchEntry {
-            path: path_str,
-            detected: String::new(),
-            status: STATUS_TOO_LARGE.to_string(),
-            line_ending: String::new(),
-            byte_drift: false,
-        });
+        return Err(STATUS_TOO_LARGE);
     }
     Ok(file)
 }
@@ -402,33 +337,23 @@ fn classify_file(
     // side.
     let file = match open_for_classification(path) {
         Ok(file) => file,
-        Err(entry) => return entry,
+        Err(status) => return unread_entry(path, status),
     };
+    // Taken before the read, so a write during it shows up as a change.
+    let fingerprint = Fingerprint::from_file(&file).ok();
 
     // The real guard: caps the underlying reads themselves at
     // `MAX_FILE_SIZE + 1` bytes, so a file that keeps growing after the
     // fast-path check above still costs at most O(MAX_FILE_SIZE) here,
     // never O(file size).
     let Ok(bytes) = take_bounded(file) else {
-        return BatchEntry {
-            path: path_str,
-            detected: String::new(),
-            status: STATUS_UNDECODABLE.to_string(),
-            line_ending: String::new(),
-            byte_drift: false,
-        };
+        return unread_entry(path, STATUS_UNDECODABLE);
     };
     // Grew past the cap between the fast-path check and this read: the
     // same outcome an already-oversized file gets from the fast path,
     // just discovered one step later.
     if bytes.len() as u64 > MAX_FILE_SIZE {
-        return BatchEntry {
-            path: path_str,
-            detected: String::new(),
-            status: STATUS_TOO_LARGE.to_string(),
-            line_ending: String::new(),
-            byte_drift: false,
-        };
+        return unread_entry(path, STATUS_TOO_LARGE);
     }
 
     // The same per-extension preference opening the file would use, here and
@@ -436,13 +361,7 @@ fn classify_file(
     // editor shows would write wrong text.
     let ext_hint = crate::prefs::extension_encoding_for(extension_encodings, path);
     if encoding::looks_binary(&bytes, ext_hint.as_deref()) {
-        return BatchEntry {
-            path: path_str,
-            detected: String::new(),
-            status: STATUS_UNDECODABLE.to_string(),
-            line_ending: String::new(),
-            byte_drift: false,
-        };
+        return unread_entry(path, STATUS_UNDECODABLE);
     }
     let decoded = encoding::decode_auto_with_extension(&bytes, ext_hint.as_deref());
     // Computed even when malformed: a malformed multi-byte sequence
@@ -457,6 +376,7 @@ fn classify_file(
             status: STATUS_UNDECODABLE.to_string(),
             line_ending: detected_line_ending,
             byte_drift: false,
+            fingerprint,
         };
     }
 
@@ -494,6 +414,7 @@ fn classify_file(
             status: STATUS_ALREADY_TARGET.to_string(),
             line_ending: detected_line_ending,
             byte_drift,
+            fingerprint,
         };
     }
 
@@ -579,6 +500,7 @@ fn classify_file(
         status: status.to_string(),
         line_ending: detected_line_ending,
         byte_drift,
+        fingerprint,
     }
 }
 
@@ -597,23 +519,24 @@ fn scan_with_limit(
     let target = resolve_target_encoding(target_encoding)?;
     validate_line_ending(line_ending)?;
     let lower_extensions: Vec<String> = extensions.iter().map(|e| e.to_lowercase()).collect();
-    let root = Path::new(dir);
 
-    // Fail closed if the root folder itself can't even be listed (doesn't
-    // exist, permissions revoked, vanished) — an empty report would look
-    // identical to "genuinely no matching files" and hand the user false
-    // confidence to proceed with a destructive convert over what's really
-    // a scan that never ran (issue #116). This is deliberately a harder
-    // failure than a nested subdirectory hitting the same error inside
-    // `collect_files` below, which instead records the error and keeps
-    // whatever the rest of the tree can still offer.
-    std::fs::read_dir(root).map_err(|e| format!("Cannot read folder {dir}: {e}"))?;
+    let mut matching = 0usize;
+    let walk = collect_files(dir, |path, _| {
+        if !extension_matches(path, &lower_extensions) {
+            return Ok(false);
+        }
+        matching += 1;
+        if matching > limit {
+            return Err(format!(
+                "Too many files to scan (more than {limit}); choose a smaller or \
+                 more specific folder."
+            ));
+        }
+        Ok(true)
+    })?;
 
-    let mut files = Vec::new();
-    let mut scan_errors = Vec::new();
-    collect_files(root, &lower_extensions, limit, &mut files, &mut scan_errors)?;
-
-    let entries = files
+    let entries = walk
+        .files
         .iter()
         .map(|path| {
             classify_file(
@@ -627,7 +550,7 @@ fn scan_with_limit(
         .collect();
     Ok(BatchScanReport {
         entries,
-        scan_errors,
+        scan_errors: walk.scan_errors,
     })
 }
 
@@ -688,30 +611,21 @@ pub fn scan_batch_conversion<R: Runtime>(
 /// [`bounded_read`] actually runs — that call, not this metadata, is what
 /// bounds the real memory use.
 fn open_for_conversion(path: &str) -> Result<(std::fs::File, Fingerprint), BatchConvertResult> {
-    let file = std::fs::File::open(path).map_err(|e| BatchConvertResult {
-        path: path.to_string(),
-        ok: false,
-        message: format!("Failed to read: {e}"),
-    })?;
-    let meta = file.metadata().map_err(|e| BatchConvertResult {
-        path: path.to_string(),
-        ok: false,
-        message: format!("Failed to read: {e}"),
-    })?;
+    let file = std::fs::File::open(path)
+        .map_err(|e| BatchConvertResult::failed(path, format!("Failed to read: {e}")))?;
+    let meta = file
+        .metadata()
+        .map_err(|e| BatchConvertResult::failed(path, format!("Failed to read: {e}")))?;
     // Fast path only (see doc comment above): lets an already-oversized
     // file fail before attempting any read at all.
     if meta.len() > MAX_FILE_SIZE {
-        return Err(BatchConvertResult {
-            path: path.to_string(),
-            ok: false,
-            message: "File is now too large; skipped.".to_string(),
-        });
+        return Err(BatchConvertResult::failed(
+            path,
+            "File is now too large; skipped.",
+        ));
     }
-    let fingerprint = Fingerprint::from_metadata(&meta).map_err(|e| BatchConvertResult {
-        path: path.to_string(),
-        ok: false,
-        message: format!("Failed to read: {e}"),
-    })?;
+    let fingerprint = Fingerprint::from_metadata(&meta)
+        .map_err(|e| BatchConvertResult::failed(path, format!("Failed to read: {e}")))?;
     Ok((file, fingerprint))
 }
 
@@ -739,17 +653,13 @@ fn take_bounded(file: std::fs::File) -> std::io::Result<Vec<u8>> {
 /// metadata check, and must fail here exactly as if it had already been
 /// too large at open time (issue #117).
 fn bounded_read(file: std::fs::File, path: &str) -> Result<Vec<u8>, BatchConvertResult> {
-    let bytes = take_bounded(file).map_err(|e| BatchConvertResult {
-        path: path.to_string(),
-        ok: false,
-        message: format!("Failed to read: {e}"),
-    })?;
+    let bytes = take_bounded(file)
+        .map_err(|e| BatchConvertResult::failed(path, format!("Failed to read: {e}")))?;
     if bytes.len() as u64 > MAX_FILE_SIZE {
-        return Err(BatchConvertResult {
-            path: path.to_string(),
-            ok: false,
-            message: "File grew past the size limit during read; skipped.".to_string(),
-        });
+        return Err(BatchConvertResult::failed(
+            path,
+            "File grew past the size limit during read; skipped.",
+        ));
     }
     Ok(bytes)
 }
@@ -871,11 +781,7 @@ fn commit_conversion(
 ) -> BatchConvertResult {
     let ext_hint = crate::prefs::extension_encoding_for(extension_encodings, Path::new(path));
     if encoding::looks_binary(bytes, ext_hint.as_deref()) {
-        return BatchConvertResult {
-            path: path.to_string(),
-            ok: false,
-            message: "File is not text; skipped.".to_string(),
-        };
+        return BatchConvertResult::failed(path, "File is not text; skipped.");
     }
     // `decoded.content` here is the *raw* decode of the file's own bytes
     // (CR/CRLF/LF exactly as they are on disk) — deliberately not passed
@@ -886,31 +792,19 @@ fn commit_conversion(
     // ending is preserved.
     let decoded = encoding::decode_auto_with_extension(bytes, ext_hint.as_deref());
     if decoded.malformed {
-        return BatchConvertResult {
-            path: path.to_string(),
-            ok: false,
-            message: "File no longer decodes cleanly; skipped.".to_string(),
-        };
+        return BatchConvertResult::failed(path, "File no longer decodes cleanly; skipped.");
     }
 
     let (out_bytes, unmappable) =
         match rebuild_output_bytes(&decoded, target, with_bom, line_ending) {
             Ok(result) => result,
-            Err(e) => {
-                return BatchConvertResult {
-                    path: path.to_string(),
-                    ok: false,
-                    message: e,
-                }
-            }
+            Err(e) => return BatchConvertResult::failed(path, e),
         };
     if unmappable {
-        return BatchConvertResult {
-            path: path.to_string(),
-            ok: false,
-            message: "Some characters can't be represented in the target encoding; skipped."
-                .to_string(),
-        };
+        return BatchConvertResult::failed(
+            path,
+            "Some characters can't be represented in the target encoding; skipped.",
+        );
     }
 
     // Byte-identical output means there is nothing to convert (a pure
@@ -919,11 +813,7 @@ fn commit_conversion(
     // untouched and no watcher reload fires for a no-op (adversarial-review
     // finding).
     if out_bytes == bytes {
-        return BatchConvertResult {
-            path: path.to_string(),
-            ok: true,
-            message: "Already byte-identical; not rewritten.".to_string(),
-        };
+        return BatchConvertResult::ok(path, "Already byte-identical; not rewritten.");
     }
 
     // Resolve the destination once, then use the SAME resolved path for
@@ -940,11 +830,7 @@ fn commit_conversion(
     let write_target = match crate::resolve_write_destination(Path::new(path)) {
         Ok((target, _, _)) => target,
         Err(e) => {
-            return BatchConvertResult {
-                path: path.to_string(),
-                ok: false,
-                message: format!("Failed to resolve destination: {e}"),
-            }
+            return BatchConvertResult::failed(path, format!("Failed to resolve destination: {e}"))
         }
     };
 
@@ -954,11 +840,10 @@ fn commit_conversion(
     // in between (issue #114). Never write over content this call never
     // actually saw.
     if !fingerprint.matches_path(&write_target) {
-        return BatchConvertResult {
-            path: path.to_string(),
-            ok: false,
-            message: "File changed on disk during conversion; skipped, not written.".to_string(),
-        };
+        return BatchConvertResult::changed(
+            path,
+            "File changed on disk during conversion; skipped, not written.",
+        );
     }
 
     match crate::atomic_write(&write_target, &out_bytes) {
@@ -974,35 +859,34 @@ fn commit_conversion(
         // `save_document` and the two streaming commit paths were asked to
         // surface this) -- discarded here for the same reason
         // `store.rs`/`backup.rs`/`migrate.rs::write_marker` already do.
-        Ok(_outcome) => BatchConvertResult {
-            path: path.to_string(),
-            ok: true,
-            message: String::new(),
-        },
-        Err(e) => BatchConvertResult {
-            path: path.to_string(),
-            ok: false,
-            message: format!("Failed to write: {e}"),
-        },
+        Ok(_outcome) => BatchConvertResult::ok(path, ""),
+        Err(e) => BatchConvertResult::failed(path, format!("Failed to write: {e}")),
     }
 }
 
-/// Convert one file end to end: read + fingerprint (never trust the scan's
-/// snapshot — the file may have changed since the dry run), then decode,
-/// re-encode, and commit — see [`read_for_conversion`] and
-/// [`commit_conversion`] for the two halves and issue #114's read -> commit
-/// guard.
+/// Convert one file end to end: read + fingerprint, check that it is still
+/// the file the scan reported, then decode, re-encode, and commit — see
+/// [`read_for_conversion`] and [`commit_conversion`] for the two halves and
+/// issue #114's read -> commit guard. A missing expected fingerprint fails
+/// the check: nothing shows the file is the one the user reviewed.
 fn convert_one(
-    path: &str,
+    file: &BatchConvertTarget,
     target: Option<&'static Encoding>,
     with_bom: bool,
     line_ending: &str,
     extension_encodings: &[(String, String)],
 ) -> BatchConvertResult {
+    let path = file.path.as_str();
     let (bytes, fingerprint) = match read_for_conversion(path) {
         Ok(pair) => pair,
         Err(failure) => return failure,
     };
+    if file.expected_fingerprint != Some(fingerprint) {
+        return BatchConvertResult::changed(
+            path,
+            "File changed on disk since the scan; skipped, not written.",
+        );
+    }
     commit_conversion(
         path,
         &bytes,
@@ -1014,17 +898,18 @@ fn convert_one(
     )
 }
 
-/// Convert every path in `paths` to `target_encoding`/`with_bom` (or leave
+/// Convert every file in `files` to `target_encoding`/`with_bom` (or leave
 /// each file's own encoding alone with `target_encoding: "keep"`),
 /// unifying line endings per `line_ending` (`"keep"` | `"LF"` | `"CRLF"`).
-/// One file's failure never stops the batch — every path gets its own
-/// `BatchConvertResult`. `paths` is normally the `convertible` subset of a
-/// prior `scan_batch_conversion` report, but this never trusts that: each
-/// file is independently re-detected and re-encoded (see `convert_one`).
+/// One file's failure never stops the batch — every file gets its own
+/// `BatchConvertResult`. `files` is normally the `convertible` subset of a
+/// prior `scan_batch_conversion` report, but this never trusts that: a file
+/// changed since then is skipped, and each is independently re-detected and
+/// re-encoded (see `convert_one`).
 #[tauri::command(async)]
 pub fn execute_batch_conversion<R: Runtime>(
     app: AppHandle<R>,
-    paths: Vec<String>,
+    files: Vec<BatchConvertTarget>,
     target_encoding: String,
     with_bom: bool,
     line_ending: String,
@@ -1032,7 +917,7 @@ pub fn execute_batch_conversion<R: Runtime>(
     // For all files, so quitting doesn't stop between two of them.
     let _writing = crate::pending_writes::begin();
     execute_with_extensions(
-        paths,
+        files,
         target_encoding,
         with_bom,
         line_ending,
@@ -1042,7 +927,7 @@ pub fn execute_batch_conversion<R: Runtime>(
 
 /// App-independent core of [`execute_batch_conversion`].
 fn execute_with_extensions(
-    paths: Vec<String>,
+    files: Vec<BatchConvertTarget>,
     target_encoding: String,
     with_bom: bool,
     line_ending: String,
@@ -1050,15 +935,16 @@ fn execute_with_extensions(
 ) -> Result<Vec<BatchConvertResult>, String> {
     let target = resolve_target_encoding(&target_encoding)?;
     validate_line_ending(&line_ending)?;
-    Ok(paths
+    Ok(files
         .iter()
-        .map(|path| convert_one(path, target, with_bom, &line_ending, extension_encodings))
+        .map(|file| convert_one(file, target, with_bom, &line_ending, extension_encodings))
         .collect())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     // Most tests here don't involve the per-extension preference; these
     // shadow the real functions with an empty table. The commands also need
@@ -1119,13 +1005,30 @@ mod tests {
         super::commit_conversion(path, bytes, fingerprint, target, with_bom, line_ending, &[])
     }
 
+    /// Conversion targets as if the scan had just read these files.
+    fn targets_as_they_are_now(paths: &[String]) -> Vec<BatchConvertTarget> {
+        paths
+            .iter()
+            .map(|path| BatchConvertTarget {
+                path: path.clone(),
+                expected_fingerprint: Fingerprint::from_path(Path::new(path)).ok(),
+            })
+            .collect()
+    }
+
     fn execute_batch_conversion(
         paths: Vec<String>,
         target_encoding: String,
         with_bom: bool,
         line_ending: String,
     ) -> Result<Vec<BatchConvertResult>, String> {
-        execute_with_extensions(paths, target_encoding, with_bom, line_ending, &[])
+        execute_with_extensions(
+            targets_as_they_are_now(&paths),
+            target_encoding,
+            with_bom,
+            line_ending,
+            &[],
+        )
     }
 
     #[test]
@@ -1166,7 +1069,7 @@ mod tests {
                 super::classify_file(&path, Encoding::for_label(b"UTF-8"), false, "keep", &table);
             assert_eq!(entry.detected, label);
             let results = execute_with_extensions(
-                vec![path.to_string_lossy().into_owned()],
+                targets_as_they_are_now(&[path.to_string_lossy().into_owned()]),
                 "UTF-8".into(),
                 false,
                 "keep".into(),
@@ -2013,7 +1916,8 @@ mod tests {
         let result = commit_conversion(&path, &bytes, &fingerprint, Some(utf8), false, "keep");
         assert!(!result.ok, "{result:?}");
         assert!(
-            result.message.contains("changed on disk during conversion"),
+            result.changed_since_scan
+                && result.message.contains("changed on disk during conversion"),
             "message should explain why the file was skipped: {}",
             result.message
         );
@@ -2025,6 +1929,90 @@ mod tests {
         );
 
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Scan, let another program write to one file, then convert what the
+    /// scan reported, passing the fingerprints through JSON as the frontend
+    /// does. The changed file is left alone and the other one converts; the
+    /// last step shows that nothing but the guard was in the way.
+    #[test]
+    fn a_file_changed_since_the_scan_is_reported_not_converted() {
+        let dir = fixture_dir("changed-since-scan");
+        let (big5, _) = encoding::encode(BIG5_TEXT_A, "Big5", false).unwrap();
+        for name in ["edited.txt", "same.txt"] {
+            std::fs::write(dir.join(name), &big5).unwrap();
+        }
+        let scan = || {
+            scan_batch_conversion(
+                dir.to_string_lossy().into_owned(),
+                vec![],
+                "UTF-8".into(),
+                false,
+                "keep".into(),
+            )
+            .unwrap()
+        };
+        let convert = |report: &BatchScanReport| {
+            let entries = serde_json::to_value(&report.entries).unwrap();
+            let targets = entries
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|entry| {
+                    serde_json::from_value(serde_json::json!({
+                        "path": entry["path"],
+                        "expectedFingerprint": entry["fingerprint"],
+                    }))
+                    .unwrap()
+                })
+                .collect();
+            execute_with_extensions(targets, "UTF-8".into(), false, "keep".into(), &[]).unwrap()
+        };
+        let result_for = |results: &[BatchConvertResult], name: &str| {
+            let found = results.iter().find(|r| Path::new(&r.path).ends_with(name));
+            found.unwrap().clone()
+        };
+
+        let report = scan();
+        assert!(report.entries.iter().all(|e| e.fingerprint.is_some()));
+        let (edited, _) = encoding::encode(&BIG5_TEXT_A.repeat(2), "Big5", false).unwrap();
+        std::fs::write(dir.join("edited.txt"), &edited).unwrap();
+
+        let results = convert(&report);
+        let stopped = result_for(&results, "edited.txt");
+        assert!(!stopped.ok && stopped.changed_since_scan, "{stopped:?}");
+        assert_eq!(std::fs::read(dir.join("edited.txt")).unwrap(), edited);
+        assert!(result_for(&results, "same.txt").ok);
+        assert_eq!(
+            std::fs::read_to_string(dir.join("same.txt")).unwrap(),
+            BIG5_TEXT_A
+        );
+
+        let results = convert(&scan());
+        assert!(result_for(&results, "edited.txt").ok);
+        assert_eq!(
+            std::fs::read_to_string(dir.join("edited.txt")).unwrap(),
+            BIG5_TEXT_A.repeat(2)
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_file_without_a_scanned_fingerprint_is_not_converted() {
+        let dir = fixture_dir("no-fingerprint");
+        let path = dir.join("a.txt");
+        let (big5, _) = encoding::encode(BIG5_TEXT_A, "Big5", false).unwrap();
+        std::fs::write(&path, &big5).unwrap();
+        let target = BatchConvertTarget {
+            path: path.to_string_lossy().into_owned(),
+            expected_fingerprint: None,
+        };
+        let results =
+            execute_with_extensions(vec![target], "UTF-8".into(), false, "keep".into(), &[])
+                .unwrap();
+        assert!(!results[0].ok && results[0].changed_since_scan);
+        assert_eq!(std::fs::read(&path).unwrap(), big5);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// The stale-fingerprint guard is per-file: one raced file must fail on

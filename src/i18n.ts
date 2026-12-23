@@ -321,6 +321,7 @@ export interface Messages {
   "batchConvert.confirmMessageIncomplete": (count: number, scanErrorCount: number) => string;
   "batchConvert.rescanNeeded": string;
   "batchConvert.converting": string;
+  "batchConvert.changedSinceScan": string;
   "batchConvert.resultSummary": (ok: number, failed: number) => string;
   "batchConvert.scanErrorsSummary": (count: number) => string;
 
@@ -867,6 +868,7 @@ const en: Messages = {
     `This cannot be undone.`,
   "batchConvert.rescanNeeded": "Settings changed — scan again before converting.",
   "batchConvert.converting": "Converting…",
+  "batchConvert.changedSinceScan": "Changed since the scan — not converted",
   "batchConvert.resultSummary": (ok, failed) =>
     failed === 0
       ? `Converted ${ok} file${ok === 1 ? "" : "s"}.`
@@ -1323,6 +1325,7 @@ const zhTW: Messages = {
     `可能未涵蓋所有檔案——請先確認 Detected 欄與掃描錯誤清單。此操作無法復原。`,
   "batchConvert.rescanNeeded": "設定已變更——請重新掃描後再轉換。",
   "batchConvert.converting": "轉換中…",
+  "batchConvert.changedSinceScan": "掃描後檔案有變動，未轉換",
   "batchConvert.resultSummary": (ok, failed) =>
     failed === 0 ? `已轉換 ${ok} 個檔案。` : `已轉換 ${ok} 個檔案，失敗 ${failed} 個。`,
   "batchConvert.scanErrorsSummary": (count) =>
@@ -1761,6 +1764,7 @@ const ja: Messages = {
     `スキャンエラーの一覧をご確認ください。この操作は元に戻せません。`,
   "batchConvert.rescanNeeded": "設定が変更されました — 変換前に再度スキャンしてください。",
   "batchConvert.converting": "変換中…",
+  "batchConvert.changedSinceScan": "スキャン後に変更されたため未変換",
   "batchConvert.resultSummary": (ok, failed) =>
     failed === 0
       ? `${ok} 件のファイルを変換しました。`
@@ -2210,6 +2214,7 @@ const zhCN: Messages = {
     `可能未涵盖所有文件——请先确认 Detected 列与扫描错误列表。此操作无法撤销。`,
   "batchConvert.rescanNeeded": "设置已更改——请重新扫描后再转换。",
   "batchConvert.converting": "转换中…",
+  "batchConvert.changedSinceScan": "扫描后文件有变动，未转换",
   "batchConvert.resultSummary": (ok, failed) =>
     failed === 0 ? `已转换 ${ok} 个文件。` : `已转换 ${ok} 个文件，失败 ${failed} 个。`,
   "batchConvert.scanErrorsSummary": (count) =>
