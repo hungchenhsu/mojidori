@@ -305,10 +305,17 @@ the open issue queue.
   changes the updater signature's trusted comment), @codemirror/commands
   6.11 (moves macOS toggleBlockComment from Shift-Option-A to
   Shift-Ctrl-A), and major upgrades (vite 8, vitest 5, TypeScript 7).
-- [ ] Rust dependency refresh, one crate per PR: encoding_rs 0.8.35 →
-  0.8.40+ (0.8.40 fixes buffer-boundary handling in the two-byte legacy
-  decoders used by streaming decode; MSRV 1.88) with a streaming
-  round-trip test at every split point. See overlay §4.
+- [x] encoding_rs 0.8.35 → 0.8.44 (0.8.40 fixes buffer-boundary handling
+  in the two-byte legacy decoders, 0.8.43 the ISO-2022-JP decoder's output
+  boundary) with its `fast-legacy-encode` feature. Evidence: a one-off
+  comparison of both versions over every Unicode scalar and every 1-2 byte
+  sequence (plus 3-byte EUC-JP/ISO-2022-JP and 4-byte gb18030) in the
+  picker's 26 distinct encodings and ISO-2022-JP found no difference,
+  nor did an independent run over long random inputs at every split point;
+  encoding 5 MiB of Big5 text went from about 180 ms to 5 ms. `streamcodec.rs` now pins that chunk seams
+  never change a decode or encode, at every split point of ten encodings.
+  Earlier releases could not hit the upstream boundary bugs: they need a full
+  output buffer, and `decode_chunk` always reserves the worst case.
 - [x] Dependabot alert #1 / issue #339 (glib 0.18.5,
   GHSA-wrw7-89jp-8q8g): tauri 2.12.7 → 2.13.1, which moves the Linux GTK
   stack to gtk 0.19 / glib 0.22.11. tauri-plugin-dialog had to move with it
@@ -480,6 +487,11 @@ Three independent reviews of the Rust core and the main frontend modules.
   a tab restored with unsaved edits keeps the fingerprint of the version it
   was based on, so its first save after a relaunch still detects an outside
   change. Native acceptance pending: both dialogs.
+- [x] Folder-wide operations leave alone what they shouldn't touch: files
+  with a NUL byte near the start are skipped, Batch Conversion honors the
+  per-extension encoding, and Replace in Files copies the bytes around a
+  match instead of encoding them again. Find in Files now looks at the first
+  8 KB for a NUL byte, up from 1 KB.
 
 ## Explicit non-goals
 

@@ -32,7 +32,7 @@ always** (judgment overlay §3).
 - Tag the merged close-out commit on `main` (CI green first), push the
   tag; the pipeline produces a **draft** release with all installers —
   verify the workflow run actually started.
-- Release notes in zh-TW, written from the CHANGELOG entry.
+- Release notes in English, written from the CHANGELOG entry.
 - Publishing is what activates the auto-updater feed
   (`updater-json.yml` runs on `release: published`) — one more reason
   publish stays user-held.

@@ -76,7 +76,7 @@ export interface DrainInput {
   /** A save was requested while the lock was held; the saveAs flag of the
    *  *last* such request. Single slot — a newer request overwrites an
    *  older still-pending one rather than queuing both (issue #124's own
-   *  "後到覆蓋先到"). Null means no pending save. */
+   *  "the later one wins"). Null means no pending save. */
   pendingSaveAs: boolean | null;
   /** doc.dirty right now, i.e. after whatever just released the lock (a
    *  completed save or reload) has already applied its own effects. */
@@ -110,7 +110,8 @@ export type DrainStep =
    *  revision-matched completion cleared dirty), or a reload that just
    *  finished discarded whatever the pending save would have written.
    *  Running it for real would be a redundant no-op write, so it's dropped
-   *  instead (issue #124: "若 revision 沒變...否則丟棄，save1 已寫最新內容").
+   *  instead (issue #124: "if the revision is
+   *  unchanged, drop it: save1 already wrote the latest content").
    *  Callers still waiting on the pending save's outcome are told it's
    *  covered (see main.ts's drainLock) — dropping the write doesn't mean
    *  failing the request. Takes precedence over blockedByReadOnly (issue

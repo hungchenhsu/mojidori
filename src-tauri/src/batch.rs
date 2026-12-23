@@ -77,6 +77,7 @@ use encoding_rs::Encoding;
 use serde::Serialize;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use tauri::{AppHandle, Runtime};
 
 /// Directory names never descended into — matches `search.rs::SKIP_DIRS`.
 const SKIP_DIRS: &[&str] = &[
@@ -384,6 +385,7 @@ fn classify_file(
     target: Option<&'static Encoding>,
     target_with_bom: bool,
     target_line_ending: &str,
+    extension_encodings: &[(String, String)],
 ) -> BatchEntry {
     let path_str = path.to_string_lossy().into_owned();
 
@@ -429,10 +431,20 @@ fn classify_file(
         };
     }
 
-    // No per-extension hint: matches the task's "encoding::detect, no
-    // hint" instruction and keeps scan/execute using the identical
-    // detection path (`convert_one` also calls plain `decode_auto`).
-    let decoded = encoding::decode_auto(&bytes);
+    // The same per-extension preference opening the file would use, here and
+    // in `commit_conversion`: converting from a different encoding than the
+    // editor shows would write wrong text.
+    let ext_hint = crate::prefs::extension_encoding_for(extension_encodings, path);
+    if encoding::looks_binary(&bytes, ext_hint.as_deref()) {
+        return BatchEntry {
+            path: path_str,
+            detected: String::new(),
+            status: STATUS_UNDECODABLE.to_string(),
+            line_ending: String::new(),
+            byte_drift: false,
+        };
+    }
+    let decoded = encoding::decode_auto_with_extension(&bytes, ext_hint.as_deref());
     // Computed even when malformed: a malformed multi-byte sequence
     // elsewhere in the file doesn't affect the plain ASCII `\r`/`\n` bytes
     // that decide the line ending, so the report can still show a source
@@ -580,6 +592,7 @@ fn scan_with_limit(
     target_with_bom: bool,
     line_ending: &str,
     limit: usize,
+    extension_encodings: &[(String, String)],
 ) -> Result<BatchScanReport, String> {
     let target = resolve_target_encoding(target_encoding)?;
     validate_line_ending(line_ending)?;
@@ -602,7 +615,15 @@ fn scan_with_limit(
 
     let entries = files
         .iter()
-        .map(|path| classify_file(path, target, target_with_bom, line_ending))
+        .map(|path| {
+            classify_file(
+                path,
+                target,
+                target_with_bom,
+                line_ending,
+                extension_encodings,
+            )
+        })
         .collect();
     Ok(BatchScanReport {
         entries,
@@ -620,8 +641,8 @@ fn scan_with_limit(
 /// ".txt" or "TXT" — matching is case-insensitive regardless); an empty
 /// list matches every file. See `classify_file` for the per-file
 /// decision: `tooLarge` (> 10 MiB) short-circuits before any read;
-/// otherwise the file is auto-detected (no per-extension hint, matching
-/// `encoding::decode_auto`) and classified `undecodable` / `alreadyTarget`
+/// otherwise the file's encoding is detected as opening it would (including
+/// the per-extension preference) and classified `undecodable` / `alreadyTarget`
 /// (both axes unchanged) / `lossy` / `convertible`.
 ///
 /// Issue #116: this returns `Err` outright if `dir` itself can't be
@@ -631,8 +652,9 @@ fn scan_with_limit(
 /// the returned `BatchScanReport.scan_errors`, which the frontend must
 /// surface as an incomplete-scan warning rather than treating `entries`
 /// alone as the full picture.
-#[tauri::command]
-pub fn scan_batch_conversion(
+#[tauri::command(async)]
+pub fn scan_batch_conversion<R: Runtime>(
+    app: AppHandle<R>,
     dir: String,
     extensions: Vec<String>,
     target_encoding: String,
@@ -646,6 +668,7 @@ pub fn scan_batch_conversion(
         target_with_bom,
         &line_ending,
         MAX_FILES,
+        &crate::prefs::current(&app).extension_encodings,
     )
 }
 
@@ -761,7 +784,7 @@ fn read_for_conversion(path: &str) -> Result<(Vec<u8>, Fingerprint), BatchConver
 }
 
 /// Rebuild the exact output bytes the batch pipeline would write for a file
-/// already decoded via [`encoding::decode_auto`]: selects the line-ending
+/// already decoded via `encoding::decode_auto_with_extension`: selects the line-ending
 /// axis (`line_ending`, `"keep"` leaves `decoded.content` exactly as
 /// decoded — *not* passed through `encoding::normalize_to_lf` the way
 /// `lib.rs::open_document` does for the editor buffer) then encodes to the
@@ -844,7 +867,16 @@ fn commit_conversion(
     target: Option<&'static Encoding>,
     with_bom: bool,
     line_ending: &str,
+    extension_encodings: &[(String, String)],
 ) -> BatchConvertResult {
+    let ext_hint = crate::prefs::extension_encoding_for(extension_encodings, Path::new(path));
+    if encoding::looks_binary(bytes, ext_hint.as_deref()) {
+        return BatchConvertResult {
+            path: path.to_string(),
+            ok: false,
+            message: "File is not text; skipped.".to_string(),
+        };
+    }
     // `decoded.content` here is the *raw* decode of the file's own bytes
     // (CR/CRLF/LF exactly as they are on disk) — deliberately not passed
     // through `encoding::normalize_to_lf` the way `lib.rs::open_document`
@@ -852,7 +884,7 @@ fn commit_conversion(
     // line-ending change below. With `line_ending: "keep"`, re-encoding it
     // straight back changes only the byte-level encoding; every line
     // ending is preserved.
-    let decoded = encoding::decode_auto(bytes);
+    let decoded = encoding::decode_auto_with_extension(bytes, ext_hint.as_deref());
     if decoded.malformed {
         return BatchConvertResult {
             path: path.to_string(),
@@ -965,12 +997,21 @@ fn convert_one(
     target: Option<&'static Encoding>,
     with_bom: bool,
     line_ending: &str,
+    extension_encodings: &[(String, String)],
 ) -> BatchConvertResult {
     let (bytes, fingerprint) = match read_for_conversion(path) {
         Ok(pair) => pair,
         Err(failure) => return failure,
     };
-    commit_conversion(path, &bytes, &fingerprint, target, with_bom, line_ending)
+    commit_conversion(
+        path,
+        &bytes,
+        &fingerprint,
+        target,
+        with_bom,
+        line_ending,
+        extension_encodings,
+    )
 }
 
 /// Convert every path in `paths` to `target_encoding`/`with_bom` (or leave
@@ -980,24 +1021,161 @@ fn convert_one(
 /// `BatchConvertResult`. `paths` is normally the `convertible` subset of a
 /// prior `scan_batch_conversion` report, but this never trusts that: each
 /// file is independently re-detected and re-encoded (see `convert_one`).
-#[tauri::command]
-pub fn execute_batch_conversion(
+#[tauri::command(async)]
+pub fn execute_batch_conversion<R: Runtime>(
+    app: AppHandle<R>,
     paths: Vec<String>,
     target_encoding: String,
     with_bom: bool,
     line_ending: String,
 ) -> Result<Vec<BatchConvertResult>, String> {
+    execute_with_extensions(
+        paths,
+        target_encoding,
+        with_bom,
+        line_ending,
+        &crate::prefs::current(&app).extension_encodings,
+    )
+}
+
+/// App-independent core of [`execute_batch_conversion`].
+fn execute_with_extensions(
+    paths: Vec<String>,
+    target_encoding: String,
+    with_bom: bool,
+    line_ending: String,
+    extension_encodings: &[(String, String)],
+) -> Result<Vec<BatchConvertResult>, String> {
     let target = resolve_target_encoding(&target_encoding)?;
     validate_line_ending(&line_ending)?;
     Ok(paths
         .iter()
-        .map(|path| convert_one(path, target, with_bom, &line_ending))
+        .map(|path| convert_one(path, target, with_bom, &line_ending, extension_encodings))
         .collect())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Most tests here don't involve the per-extension preference; these
+    // shadow the real functions with an empty table. The commands also need
+    // an app handle, which unit tests don't have.
+    fn scan_batch_conversion(
+        dir: String,
+        extensions: Vec<String>,
+        target_encoding: String,
+        target_with_bom: bool,
+        line_ending: String,
+    ) -> Result<BatchScanReport, String> {
+        scan_with_limit(
+            &dir,
+            &extensions,
+            &target_encoding,
+            target_with_bom,
+            &line_ending,
+            MAX_FILES,
+        )
+    }
+
+    fn scan_with_limit(
+        dir: &str,
+        extensions: &[String],
+        target_encoding: &str,
+        target_with_bom: bool,
+        line_ending: &str,
+        limit: usize,
+    ) -> Result<BatchScanReport, String> {
+        super::scan_with_limit(
+            dir,
+            extensions,
+            target_encoding,
+            target_with_bom,
+            line_ending,
+            limit,
+            &[],
+        )
+    }
+
+    fn classify_file(
+        path: &Path,
+        target: Option<&'static Encoding>,
+        target_with_bom: bool,
+        target_line_ending: &str,
+    ) -> BatchEntry {
+        super::classify_file(path, target, target_with_bom, target_line_ending, &[])
+    }
+
+    fn commit_conversion(
+        path: &str,
+        bytes: &[u8],
+        fingerprint: &Fingerprint,
+        target: Option<&'static Encoding>,
+        with_bom: bool,
+        line_ending: &str,
+    ) -> BatchConvertResult {
+        super::commit_conversion(path, bytes, fingerprint, target, with_bom, line_ending, &[])
+    }
+
+    fn execute_batch_conversion(
+        paths: Vec<String>,
+        target_encoding: String,
+        with_bom: bool,
+        line_ending: String,
+    ) -> Result<Vec<BatchConvertResult>, String> {
+        execute_with_extensions(paths, target_encoding, with_bom, line_ending, &[])
+    }
+
+    #[test]
+    fn binary_files_are_never_converted() {
+        let dir = fixture_dir("binary");
+        let path = dir.join("tool.txt");
+        let original = b"MZ\x90\0\x03\0\0\0\r\nabc\r\n";
+        std::fs::write(&path, original).unwrap();
+        let folder = dir.to_string_lossy().into_owned();
+        let report =
+            scan_batch_conversion(folder, vec![], "UTF-8".into(), false, "LF".into()).unwrap();
+        assert_eq!(report.entries[0].status, STATUS_UNDECODABLE);
+        let results = execute_batch_conversion(
+            vec![path.to_string_lossy().into_owned()],
+            "UTF-8".into(),
+            false,
+            "LF".into(),
+        )
+        .unwrap();
+        assert!(!results[0].ok);
+        assert_eq!(std::fs::read(&path).unwrap(), original);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// These four bytes are valid in both encodings, so only the preference
+    /// can tell which text the user sees in the editor.
+    #[test]
+    fn the_extension_preference_decides_the_source_encoding() {
+        let dir = fixture_dir("exthint");
+        let path = dir.join("a.txt");
+        let (bytes, _) = encoding::encode("測試", "Big5", false).unwrap();
+        let as_gbk = encoding::decode_with(&bytes, "GBK").unwrap();
+        assert!(!as_gbk.malformed);
+        for (label, expected) in [("Big5", "測試"), ("GBK", as_gbk.content.as_str())] {
+            std::fs::write(&path, &bytes).unwrap();
+            let table = [("txt".to_string(), label.to_string())];
+            let entry =
+                super::classify_file(&path, Encoding::for_label(b"UTF-8"), false, "keep", &table);
+            assert_eq!(entry.detected, label);
+            let results = execute_with_extensions(
+                vec![path.to_string_lossy().into_owned()],
+                "UTF-8".into(),
+                false,
+                "keep".into(),
+                &table,
+            )
+            .unwrap();
+            assert!(results[0].ok);
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), expected);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     fn fixture_dir(name: &str) -> PathBuf {
         let dir =
@@ -1798,7 +1976,7 @@ mod tests {
     /// regression test in `lib.rs` (issue #113) and `fsguard.rs`'s own
     /// `from_file_detects_external_rename_over_same_path` test. A real
     /// rename (not an in-place overwrite) matches the issue's own
-    /// reproduction ("另一個 process 以 atomic replace 寫入新版本") and also
+    /// reproduction ("another process writes a new version by atomic replace") and also
     /// exercises the Unix inode-identity discriminator, not just size.
     #[test]
     fn external_write_after_read_is_not_clobbered() {

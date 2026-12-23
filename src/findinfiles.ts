@@ -521,6 +521,7 @@ export function showFindInFiles(
   const invalidatePreview = (): void => {
     replaceGeneration += 1;
     if (!busyReplace && lastPreviewEntries === null) return;
+    if (status.textContent === t("findInFiles.replaceScanning")) status.textContent = "";
     lastPreviewEntries = null;
     lastPreviewParams = null;
     uncheckedReplacePaths = new Set();
@@ -538,7 +539,7 @@ export function showFindInFiles(
   // Renders the post-execute outcome: a one-line success headline (reusing
   // `status`, exactly like batchconvert.ts's renderResults reuses
   // `.batchconvert-status`), the failure classification below it, and
-  // clears the consumed preview ("執行後清預覽").
+  // clears the consumed preview ("clear the preview after running").
   const renderReplaceResults = (results: ReplaceExecuteEntry[]): void => {
     const resultSummary = summarizeReplaceResults(results);
     const failedCount = resultSummary.failedGroups.reduce(
@@ -565,7 +566,7 @@ export function showFindInFiles(
   };
 
   // Silently refreshes the plain match list from the current query after a
-  // successful execute ("重跑搜尋刷新結果") — deliberately bypasses
+  // successful execute ("rerun the search to refresh results") — deliberately bypasses
   // runSearch's own status-line/searching bookkeeping so it never
   // clobbers the result headline renderReplaceResults just wrote. A
   // best-effort background refresh: a failure here is swallowed rather
@@ -714,8 +715,7 @@ export function showFindInFiles(
       // Same issue #215 supersession as the query/case/regex listeners
       // below: a folder switch must invalidate any plain search still in
       // flight against the old folder, not just a pending replace preview.
-      searchGeneration += 1;
-      invalidatePreview();
+      supersedeSearch();
       input.focus();
     }
   });
@@ -731,12 +731,16 @@ export function showFindInFiles(
   // unconditionally — stale matches rendered, the pre-change query pushed
   // into search history, scanErrors from the wrong search shown.
   let searchGeneration = 0;
+  let runningGeneration = 0;
   const runSearch = async (): Promise<void> => {
-    if (searching) return;
+    // Only the same search blocks a repeat; one that an edit has already
+    // superseded must not make the user wait for it.
+    if (searching && runningGeneration === searchGeneration) return;
     const query = input.value;
     if (!lastFolder || query === "") return;
     searching = true;
     searchGeneration += 1;
+    runningGeneration = searchGeneration;
     const mySearchGeneration = searchGeneration;
     // A plain search always supersedes any pending replace preview, even
     // when the query text itself didn't change since the preview was
@@ -780,11 +784,9 @@ export function showFindInFiles(
       if (mySearchGeneration !== searchGeneration) return;
       status.textContent = String(error);
     } finally {
-      // Unconditional regardless of the generation check above — this is
-      // the reentrancy guard, not the staleness guard, and must always
-      // release so a subsequent genuine search can start even after this
-      // one was discarded as stale.
-      searching = false;
+      // Released even when this response was discarded as stale, unless a
+      // newer search has already taken over.
+      if (runningGeneration === mySearchGeneration) searching = false;
     }
   };
 
@@ -803,6 +805,9 @@ export function showFindInFiles(
   // resolves or rejects afterward is recognized as stale by runSearch's
   // own check above, then invalidate the preview as before.
   const supersedeSearch = (): void => {
+    // The response will be discarded, so nothing else would clear this. Once
+    // superseded, the status line belongs to whatever came after.
+    if (searching && runningGeneration === searchGeneration) status.textContent = "";
     searchGeneration += 1;
     invalidatePreview();
   };
