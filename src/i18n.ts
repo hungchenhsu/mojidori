@@ -487,6 +487,12 @@ export interface Messages {
   "dialog.malformedSaveTitle": string;
   "dialog.malformedSaveMessage": (title: string) => string;
   "dialog.malformedSaveConfirm": string;
+  "dialog.readOnlySaveMessage": (name: string) => string;
+  "dialog.hardLinkSaveTitle": string;
+  "dialog.hardLinkSaveMessage": (name: string) => string;
+  "dialog.hardLinkSaveConfirm": string;
+  "dialog.mixedLineEndingMessage": (title: string) => string;
+  "dialog.mixedLineEndingHint": (lineEnding: string) => string;
   /** Shown by the Preferences dialog's Save button (preferences.ts
    *  showPreferencesDialog) when savePreferences rejects. Unlike the
    *  file's other six savePreferences call sites (ambient font/theme/
@@ -992,6 +998,15 @@ const en: Messages = {
   "dialog.malformedSaveMessage": (title) =>
     `“${title}” has characters that couldn't be read with the current encoding; they show as �. Saving replaces the original data behind them for good. To keep it, cancel and reopen the file with another encoding.`,
   "dialog.malformedSaveConfirm": "Save Anyway",
+  "dialog.readOnlySaveMessage": (name) =>
+    `“${name}” is read-only or locked on disk. Use Save As to save a copy, or unlock the file first.`,
+  "dialog.hardLinkSaveTitle": "File is shared under another name",
+  "dialog.hardLinkSaveMessage": (name) =>
+    `“${name}” is the same file as another one under a different name. Saving separates them: the other name keeps the old content.`,
+  "dialog.hardLinkSaveConfirm": "Save Anyway",
+  "dialog.mixedLineEndingMessage": (title) =>
+    `“${title}” mixes different line endings. Saving makes them all the same. Which one should it use?`,
+  "dialog.mixedLineEndingHint": (lineEnding) => `Most lines use ${lineEnding}.`,
   "dialog.preferencesSaveFailedTitle": "Preferences save failed",
 
   "encoding.utf8": "UTF-8",
@@ -1414,6 +1429,15 @@ const zhTW: Messages = {
   "dialog.malformedSaveMessage": (title) =>
     `「${title}」有部分內容無法用目前的編碼讀取，畫面上顯示為 �。儲存後，這些地方的原始資料就無法復原。想保留的話，請先取消，再用其他編碼重新開啟。`,
   "dialog.malformedSaveConfirm": "仍要儲存",
+  "dialog.readOnlySaveMessage": (name) =>
+    `「${name}」在磁碟上是唯讀或已鎖定。請用「另存新檔」存成新檔案，或先解除鎖定。`,
+  "dialog.hardLinkSaveTitle": "檔案有另一個名稱",
+  "dialog.hardLinkSaveMessage": (name) =>
+    `「${name}」和另一個名稱是同一個檔案。儲存後兩者會分開，另一個名稱會保留舊內容。`,
+  "dialog.hardLinkSaveConfirm": "仍要儲存",
+  "dialog.mixedLineEndingMessage": (title) =>
+    `「${title}」混用了不同的行尾，儲存後會統一成一種。要用哪一種？`,
+  "dialog.mixedLineEndingHint": (lineEnding) => `大部分的行使用 ${lineEnding}。`,
   "dialog.preferencesSaveFailedTitle": "偏好設定儲存失敗",
 
   "encoding.utf8": "UTF-8",
@@ -1863,6 +1887,15 @@ const ja: Messages = {
   "dialog.malformedSaveMessage": (title) =>
     `「${title}」には、現在のエンコーディングで読み取れず � と表示されている部分があります。保存すると、その部分の元のデータは失われ、元に戻せません。残すには、キャンセルして別のエンコーディングで開き直してください。`,
   "dialog.malformedSaveConfirm": "このまま保存",
+  "dialog.readOnlySaveMessage": (name) =>
+    `「${name}」はディスク上で読み取り専用かロックされています。「名前を付けて保存」で別のファイルに保存するか、先にロックを解除してください。`,
+  "dialog.hardLinkSaveTitle": "別の名前でも使われているファイルです",
+  "dialog.hardLinkSaveMessage": (name) =>
+    `「${name}」は、別の名前のファイルと同じものです。保存すると別々になり、もう一方には古い内容が残ります。`,
+  "dialog.hardLinkSaveConfirm": "このまま保存",
+  "dialog.mixedLineEndingMessage": (title) =>
+    `「${title}」には異なる改行コードが混在しています。保存すると 1 種類に統一されます。どれを使いますか？`,
+  "dialog.mixedLineEndingHint": (lineEnding) => `ほとんどの行は ${lineEnding} です。`,
   "dialog.preferencesSaveFailedTitle": "環境設定の保存に失敗しました",
 
   "encoding.utf8": "UTF-8",
@@ -2283,6 +2316,15 @@ const zhCN: Messages = {
   "dialog.malformedSaveMessage": (title) =>
     `“${title}”有部分内容无法用当前编码读取，显示为 �。保存后，这些地方的原始数据就无法恢复。想保留的话，请先取消，再用其他编码重新打开。`,
   "dialog.malformedSaveConfirm": "仍要保存",
+  "dialog.readOnlySaveMessage": (name) =>
+    `“${name}”在磁盘上是只读或已锁定。请用“另存为”保存为新文件，或先解除锁定。`,
+  "dialog.hardLinkSaveTitle": "文件有另一个名称",
+  "dialog.hardLinkSaveMessage": (name) =>
+    `“${name}”和另一个名称是同一个文件。保存后两者会分开，另一个名称会保留旧内容。`,
+  "dialog.hardLinkSaveConfirm": "仍要保存",
+  "dialog.mixedLineEndingMessage": (title) =>
+    `“${title}”混用了不同的换行符，保存后会统一成一种。要用哪一种？`,
+  "dialog.mixedLineEndingHint": (lineEnding) => `大部分行使用 ${lineEnding}。`,
   "dialog.preferencesSaveFailedTitle": "首选项保存失败",
 
   "encoding.utf8": "UTF-8",

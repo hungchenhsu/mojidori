@@ -169,6 +169,8 @@ the status bar's line-ending segment is the quick way to change it.
   failure shows its own inline error instead of blanking the dialog; the
   snapshot is taken once, on open, with no live refresh. The status-bar
   picker instead just sets the ending for the document's *next* save.
+  Saving a file that mixes line endings asks which one to use, because a
+  save makes them all the same.
 - **Limits:** an untitled tab gets a reduced panel (no size/modified/
   detection evidence). Line-ending counts aren't available for UTF-16.
   Text stats are omitted for a large-file preview, and the line-ending
