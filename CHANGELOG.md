@@ -75,6 +75,9 @@ Semantic Versioning compatibility guarantees.
   unreadable bytes would be replaced for good.
 - After a relaunch, saving a restored tab notices that another program
   changed or removed the file meanwhile, instead of overwriting it.
+- When another program renames an open file within its folder, the tab
+  follows it. Before, the file no longer reloaded, and saving could create
+  it again under the old name (#280).
 - Opening the same file twice in quick succession no longer creates two
   tabs.
 - Batch Conversion and Replace in Files no longer rewrite binary files that

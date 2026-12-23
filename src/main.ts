@@ -68,6 +68,7 @@ import {
   quitAnswered,
   waitForWrites,
   lineEndingDistribution,
+  renamedTo,
   resumeFingerprint,
   saveObstacle,
   type SessionData,
@@ -105,6 +106,7 @@ import {
   storedBaseline,
 } from "./restoredbaseline";
 import { commonLineEnding, showMixedLineEndingChoice } from "./mixedeol";
+import { confirmRename } from "./renamefollow";
 import { showStaleFileConfirm } from "./stalefile";
 import { showDetectionCard } from "./detectcard";
 import { showDocumentInfo } from "./docinfo";
@@ -2014,6 +2016,23 @@ function markBackOnDisk(doc: Doc): void {
   if (!doc.missingOnDisk) return;
   doc.missingOnDisk = false;
   if (tabs.activeId === doc.id) updateStatusBar(doc);
+/** Another program renamed the file of `doc` within its folder. */
+function followRename(doc: Doc, from: string, to: string): void {
+  void unwatchFile(from).catch(() => {});
+  void watchFile(to).catch(() => {});
+  doc.path = to;
+  doc.title = basename(to);
+  doc.missingOnDisk = false;
+  tabs.render();
+  if (tabs.activeId === doc.id) {
+    updateStatusBar(doc);
+    updateWindowTitle();
+    if (!doc.truncated) {
+      void editor.setLanguage(doc.title, () => tabs.activeId === doc.id);
+    }
+  }
+  rememberRecent(to);
+  persistSession();
 }
 
 async function handleExternalChange(path: string): Promise<void> {
@@ -2055,6 +2074,19 @@ async function handleExternalChange(path: string): Promise<void> {
   // — never against a mid-flight snapshot, so it can't repeat this race.
   if (mustDefer({ inFlight: doc.saveReloadInFlight })) {
     doc.pendingReload = true;
+    return;
+  }
+  const renamed = await confirmRename(path, renamedTo);
+  // A rename is reported several times, and the first one is enough.
+  if (!tabs.docs.includes(doc) || doc.path !== path) return;
+  if (mustDefer({ inFlight: doc.saveReloadInFlight })) {
+    doc.pendingReload = true;
+    return;
+  }
+  if (renamed !== null && !tabs.findByPath(renamed)) {
+    followRename(doc, path, renamed);
+    // It may have been edited as well.
+    await handleExternalChange(renamed);
     return;
   }
   const now = Date.now();
