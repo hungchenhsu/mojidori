@@ -737,6 +737,11 @@ function persistSession(): void {
   });
 }
 
+/** For changes that are cheap to lose; see sessionpersist.ts. */
+function persistSessionSoon(): void {
+  if (startupGate.isOpen) sessionPersist.schedule();
+}
+
 /** Snapshot the active document's buffer and flush its pending hot-exit
  *  backup before the editor switches away. Every switch-away path —
  *  activate, newTab, cycleTab, openPath — must run this rather than
@@ -756,7 +761,7 @@ function activate(id: number): void {
   stashActive();
   tabs.setActive(id);
   showActive();
-  sessionPersist.schedule();
+  persistSessionSoon();
 }
 
 function newTab(): void {
@@ -771,7 +776,7 @@ function cycleTab(offset: number): void {
   stashActive();
   tabs.cycle(offset);
   showActive();
-  sessionPersist.schedule();
+  persistSessionSoon();
 }
 
 /** An empty, never-edited, never-saved tab that can be silently replaced. */
@@ -2505,7 +2510,7 @@ async function runSaveFlow(doc: Doc, saveAs: boolean): Promise<SaveFlowResult> {
     // expectedFingerprint just above, not folded into
     // shouldCheckByteDrift's own input since it's the same condition this
     // codebase already treats as inline, not a named gate (see
-    // bytedrift.ts's doc comment). Runs — and shows its one-time,
+    // bytedrift.ts's doc comment). Runs — and shows its
     // informed-consent dialog — before both the lossy-encode and stale-
     // fingerprint gates below, so the user learns about a silent legacy-
     // byte canonicalization before either of those retries could also
@@ -4556,6 +4561,16 @@ async function restoreFromBackup(
   return doc;
 }
 
+/** Say which of the app's own files could not be read at startup. */
+async function reportDamagedFiles(): Promise<void> {
+  const names = await takeDamagedFiles();
+  if (names.length === 0) return;
+  await messageDialog(t("dialog.damagedFilesMessage", names), {
+    title: t("dialog.damagedFilesTitle"),
+    kind: "warning",
+  });
+}
+
 /** Reopen the files from the previous session; missing files are skipped. */
 async function restoreSession(): Promise<void> {
   const session = await loadSession().catch(() => null);
@@ -4682,15 +4697,6 @@ async function restoreSession(): Promise<void> {
       kind: "warning",
     });
   }
-  void takeDamagedFiles()
-    .then((names) => {
-      if (names.length === 0) return;
-      return messageDialog(t("dialog.damagedFilesMessage", names), {
-        title: t("dialog.damagedFilesTitle"),
-        kind: "warning",
-      });
-    })
-    .catch(() => {});
 }
 
 // Single point of delivery for OS-provided files queued backend-side in
@@ -4799,6 +4805,7 @@ void (async () => {
       }
     })
     .finally(() => startupGate.open());
+  void reportDamagedFiles().catch(() => {});
   // Files that triggered this launch open last so they end up focused. A
   // failure here means an OS "Open With"/CLI invocation asked Mojidori to
   // open specific files and they simply never arrive, with nothing else

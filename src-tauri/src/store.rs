@@ -33,7 +33,14 @@ pub fn read_json<T: DeserializeOwned, R: Runtime>(app: &AppHandle<R>, file: &str
 /// next write would replace it for good (issue #413). A copy from an
 /// earlier time is replaced.
 fn set_aside_if_damaged<T: DeserializeOwned>(path: &Path) -> Option<String> {
-    let damaged = match std::fs::read(path) {
+    let content = std::fs::read(path).or_else(|e| {
+        if e.kind() != std::io::ErrorKind::NotFound {
+            // Another program, such as a virus scanner, may be using it.
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        std::fs::read(path)
+    });
+    let damaged = match content {
         Ok(bytes) => serde_json::from_slice::<T>(&bytes).is_err(),
         Err(e) => e.kind() != std::io::ErrorKind::NotFound,
     };

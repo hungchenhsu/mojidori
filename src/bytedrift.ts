@@ -4,8 +4,8 @@
 // canonicalize byte sequences the user never touched even though nothing is
 // malformed or unmappable — see src-tauri/src/encoding.rs's module doc and
 // src-tauri/src/bytedrift.rs's `detect_byte_drift`, which this gate calls
-// into (ipc.ts's `checkByteDrift`) at most once per document per session,
-// right before its first save.
+// into (ipc.ts's `checkByteDrift`) right before a document's first save,
+// and again for each later one until the user has agreed.
 //
 // Pulled out as pure decision functions — main.ts's runSaveFlow is wired
 // directly into the DOM/editor/IPC and isn't unit-testable on its own (see

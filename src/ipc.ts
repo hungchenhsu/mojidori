@@ -467,10 +467,9 @@ export interface ByteDriftReport {
  * reversible conversion as encoding drift — see
  * `src-tauri/src/bytedrift.rs`'s module doc.
  *
- * Deliberately lazy: called from main.ts's `runSaveFlow` at most once per
- * document per session (`Doc.byteDriftChecked`, gated by
- * `src/bytedrift.ts`'s `shouldCheckByteDrift`), right before the first
- * save — never from `openDocument`, which would cost every document an
+ * Deliberately lazy: called from main.ts's `runSaveFlow` right before the
+ * first save (`Doc.byteDriftChecked`, gated by `src/bytedrift.ts`'s
+ * `shouldCheckByteDrift`; again only if the user declined) — never from `openDocument`, which would cost every document an
  * extra decode+encode+memcmp on the open hot path for a check only a
  * minority of documents ever need (ARCHITECTURE.md's "Instant" pillar).
  */
