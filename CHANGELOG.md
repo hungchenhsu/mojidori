@@ -63,6 +63,10 @@ Semantic Versioning compatibility guarantees.
   no longer moves the cursor to the top, clears the undo history, or asks
   whether to reload. A real reload now keeps the cursor position, except in
   large files, which start over at the top.
+- Saving a file that was opened with decoding errors asks first, because the
+  unreadable bytes would be replaced for good.
+- After a relaunch, saving a restored tab notices that another program
+  changed or removed the file meanwhile, instead of overwriting it.
 - Opening the same file twice in quick succession no longer creates two
   tabs.
 - Batch Conversion and Replace in Files no longer rewrite binary files that

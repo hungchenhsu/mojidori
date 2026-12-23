@@ -1,7 +1,8 @@
 //! Session persistence: the list of open files (with their encodings) and
 //! the active tab, stored as JSON in the app config directory.
 
-use serde::{Deserialize, Serialize};
+use crate::fsguard::Fingerprint;
+use serde::{Deserialize, Deserializer, Serialize};
 use tauri::{AppHandle, Runtime};
 
 #[derive(Serialize, Deserialize)]
@@ -32,6 +33,23 @@ pub struct SessionFile {
     /// Defaults to false for sessions written before this field existed.
     #[serde(default)]
     pub user_read_only: bool,
+    /// The text was decoded with errors, so saving it would replace the
+    /// bytes that didn't decode. Only stored with `backup`: other tabs are
+    /// read from disk again.
+    #[serde(default)]
+    pub malformed: bool,
+    /// The file version the backed-up edits are based on, so a save after
+    /// relaunch still notices that something else changed the file. Only
+    /// stored with `backup`.
+    #[serde(default, deserialize_with = "readable_or_none")]
+    pub fingerprint: Option<Fingerprint>,
+}
+
+/// A fingerprint this build can't read costs one staleness check; failing on
+/// it would cost the whole session.
+fn readable_or_none<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Fingerprint>, D::Error> {
+    let value = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value(value).ok())
 }
 
 #[derive(Serialize, Deserialize)]
@@ -67,6 +85,8 @@ mod tests {
                 with_bom: true,
                 line_ending: "CRLF".into(),
                 user_read_only: true,
+                malformed: false,
+                fingerprint: None,
             }],
             active: 0,
         };
@@ -84,6 +104,29 @@ mod tests {
     }
 
     #[test]
+    fn a_fingerprint_survives_and_an_unreadable_one_does_not_cost_the_session() {
+        let path = crate::testutil::temp_path("mojidori-session-fingerprint.txt");
+        std::fs::write(&path, "text").unwrap();
+        let fingerprint = Fingerprint::from_path(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        let load = |value: &str| {
+            let json = format!(
+                r#"{{"files":[{{"path":"/a","encoding":"UTF-8","malformed":true,"fingerprint":{value}}}],"active":0}}"#
+            );
+            let session: Session = serde_json::from_str(&json).unwrap();
+            assert!(session.files[0].malformed);
+            session.files[0].fingerprint
+        };
+        assert_eq!(
+            load(&serde_json::to_string(&fingerprint).unwrap()),
+            Some(fingerprint)
+        );
+        for unreadable in ["null", "7", "{}", r#"{"len":"x"}"#] {
+            assert_eq!(load(unreadable), None, "{unreadable}");
+        }
+    }
+
+    #[test]
     fn old_sessions_without_new_fields_still_load() {
         let json = r#"{"files":[{"path":"/tmp/a.txt","encoding":"UTF-8"}],"active":0}"#;
         let session: Session = serde_json::from_str(json).unwrap();
@@ -91,6 +134,8 @@ mod tests {
         assert_eq!(session.files[0].cursor, 0);
         assert!(session.files[0].backup.is_none());
         assert!(!session.files[0].user_read_only);
+        assert!(!session.files[0].malformed);
+        assert!(session.files[0].fingerprint.is_none());
     }
 
     // ROADMAP.md v0.4 Track C: a session written by a version that already
@@ -112,6 +157,8 @@ mod tests {
                 with_bom: false,
                 line_ending: "LF".into(),
                 user_read_only: true,
+                malformed: false,
+                fingerprint: None,
             }],
             active: 0,
         };
@@ -323,6 +370,8 @@ mod tests {
                 with_bom: false,
                 line_ending: "LF".into(),
                 user_read_only: false,
+                malformed: false,
+                fingerprint: None,
             }],
             active: 0,
         };
