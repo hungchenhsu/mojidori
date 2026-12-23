@@ -2433,7 +2433,11 @@ async function runSaveFlow(doc: Doc, saveAs: boolean): Promise<SaveFlowResult> {
       const common =
         oldPath === null
           ? null
-          : await lineEndingDistribution(oldPath, doc.encoding)
+          : await lineEndingDistribution(
+              oldPath,
+              // While saving with another encoding, the file still has this one.
+              doc.speculativeEncoding?.encoding ?? doc.encoding,
+            )
               .then(commonLineEnding)
               .catch(() => null);
       const choice = await showMixedLineEndingChoice(doc.title, common);
@@ -2443,7 +2447,11 @@ async function runSaveFlow(doc: Doc, saveAs: boolean): Promise<SaveFlowResult> {
       doc.revision = nextRevision++;
       doc.dirty = true;
       tabs.render();
-      if (tabs.activeId === doc.id) updateStatusBar(doc);
+      if (tabs.activeId === doc.id) {
+        updateWindowTitle();
+        backupFlush.schedule();
+        updateStatusBar(doc);
+      }
     }
     // ROADMAP.md v0.7 Track C "trim trailing whitespace on save"
     // (adversarial-review addition) [danger]: applied as a real editor edit

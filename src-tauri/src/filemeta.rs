@@ -50,10 +50,38 @@ fn has_other_names(target: &Path) -> bool {
         use std::os::unix::fs::MetadataExt;
         std::fs::metadata(target).is_ok_and(|m| m.is_file() && m.nlink() > 1)
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        windows::link_count(target).is_some_and(|links| links > 1)
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = target;
         false
+    }
+}
+
+#[cfg(windows)]
+mod windows {
+    use std::ffi::c_void;
+    use std::os::windows::io::AsRawHandle;
+
+    /// `BY_HANDLE_FILE_INFORMATION`: thirteen `DWORD`s, of which one matters.
+    const FIELDS: usize = 13;
+    const NUMBER_OF_LINKS: usize = 10;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetFileInformationByHandle(file: *mut c_void, information: *mut [u32; FIELDS]) -> i32;
+    }
+
+    pub fn link_count(path: &std::path::Path) -> Option<u32> {
+        let file = std::fs::File::open(path).ok()?;
+        let mut information = [0; FIELDS];
+        // SAFETY: the handle stays open for the call, and the array has the
+        // size and alignment of the structure.
+        let ok = unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut information) };
+        (ok != 0).then_some(information[NUMBER_OF_LINKS])
     }
 }
 
@@ -70,14 +98,39 @@ pub fn save_obstacle(path: String) -> Option<&'static str> {
     }
 }
 
+/// The access control list of a file that is being replaced (macOS).
+#[must_use]
+pub(crate) struct AccessList {
+    #[cfg(target_os = "macos")]
+    files: Option<(File, File)>,
+}
+
+impl AccessList {
+    /// Only for after the rename. The list can deny deleting or changing the
+    /// file, which must not get in the way of the rename, or of removing the
+    /// temporary file when the save fails.
+    pub(crate) fn apply(self) {
+        #[cfg(target_os = "macos")]
+        if let Some((old, new)) = &self.files {
+            macos::copy_access_list(old, new);
+        }
+    }
+}
+
 /// Give `tmp`, which is about to replace `target`, what `target` has besides
 /// its content and mode: creation date, and on macOS also extended
-/// attributes (Finder tags and comments) and the access control list.
+/// attributes (Finder tags and comments). The access control list follows
+/// with [`AccessList::apply`].
 ///
 /// Best effort: some volumes support none of these, and that is no reason to
 /// refuse a save.
-pub(crate) fn carry_over(target: &Path, tmp: &File) {
-    let Ok(old) = File::open(target) else { return };
+pub(crate) fn carry_over(target: &Path, tmp: &File) -> AccessList {
+    let Ok(old) = File::open(target) else {
+        return AccessList {
+            #[cfg(target_os = "macos")]
+            files: None,
+        };
+    };
     #[cfg(target_os = "macos")]
     macos::copy_attributes(&old, tmp);
     #[cfg(any(target_os = "macos", windows))]
@@ -92,6 +145,10 @@ pub(crate) fn carry_over(target: &Path, tmp: &File) {
     }
     #[cfg(not(any(target_os = "macos", windows)))]
     let _ = (old, tmp);
+    AccessList {
+        #[cfg(target_os = "macos")]
+        files: tmp.try_clone().ok().map(|new| (old, new)),
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -109,18 +166,25 @@ mod macos {
         fn fremovexattr(fd: c_int, name: *const c_char, options: c_int) -> c_int;
     }
 
-    pub fn copy_attributes(old: &File, new: &File) {
-        // SAFETY: both descriptors stay open for the calls, a null state is
-        // allowed, and the name is NUL-terminated.
+    fn copy(old: &File, new: &File, what: u32) {
+        // SAFETY: both descriptors stay open for the call, and a null state
+        // is allowed.
         unsafe {
-            fcopyfile(
-                old.as_raw_fd(),
-                new.as_raw_fd(),
-                std::ptr::null_mut(),
-                COPYFILE_ACL | COPYFILE_XATTR,
-            );
-            // Describes the old content. TextEdit trusts it over the bytes,
-            // so it would show garbage after a save in another encoding.
+            fcopyfile(old.as_raw_fd(), new.as_raw_fd(), std::ptr::null_mut(), what);
+        }
+    }
+
+    pub fn copy_access_list(old: &File, new: &File) {
+        copy(old, new, COPYFILE_ACL);
+    }
+
+    pub fn copy_attributes(old: &File, new: &File) {
+        copy(old, new, COPYFILE_XATTR);
+        // Describes the old content. TextEdit trusts it over the bytes, so it
+        // would show garbage after a save in another encoding.
+        // SAFETY: the descriptor stays open for the call, and the name is
+        // NUL-terminated.
+        unsafe {
             fremovexattr(new.as_raw_fd(), c"com.apple.TextEncoding".as_ptr(), 0);
         }
     }
@@ -165,7 +229,7 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     #[test]
     fn a_second_name_is_reported_until_a_save_separates_them() {
         let path = temp_path("filemeta-hard-link.txt");
@@ -195,6 +259,33 @@ mod tests {
         assert_eq!(meta.created().unwrap(), created);
         assert!(meta.modified().unwrap() > created);
         let _ = std::fs::remove_file(&path);
+    }
+
+    /// Copied before the rename, this list made the save leave an
+    /// undeletable temporary file behind.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_failed_save_of_an_undeletable_file_leaves_nothing_behind() {
+        let dir = temp_path("filemeta-undeletable");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("a.txt");
+        std::fs::write(&path, "old").unwrap();
+        let acl = |args: &[&str]| {
+            let status = std::process::Command::new("/bin/chmod")
+                .args(args)
+                .arg(&path)
+                .status();
+            assert!(status.unwrap().success());
+        };
+        acl(&["+a", "everyone deny delete"]);
+
+        assert!(crate::atomic_write(&path, b"new").is_err());
+
+        assert_eq!(std::fs::read(&path).unwrap(), b"old");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        acl(&["-N"]);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[cfg(target_os = "macos")]

@@ -87,7 +87,8 @@ Semantic Versioning compatibility guarantees.
 - Editing the query while Find in Files is searching no longer leaves
   "Searching…" on screen or blocks the next search.
 - Saving keeps a file's Finder tags and comments, access control list
-  (macOS), and creation date (macOS and Windows).
+  (macOS), and creation date (macOS and Windows, where the disk format
+  allows it).
 - A read-only or locked file is no longer replaced on macOS and Linux;
   saving explains what to do instead. Batch Conversion and Replace in Files
   skip such files with an error.

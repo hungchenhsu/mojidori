@@ -51,8 +51,8 @@ export function showMixedLineEndingChoice(
       return button;
     };
     const cancel = make(t("confirm.cancel"), null);
-    make(t("dialog.mixedLineEndingLf"), "LF");
-    make(t("dialog.mixedLineEndingCrlf"), "CRLF");
+    make(t("menu.lineEndingLf"), "LF");
+    make(t("menu.lineEndingCrlf"), "CRLF");
 
     const onKey = (event: KeyboardEvent): void => {
       if (event.key !== "Escape") return;

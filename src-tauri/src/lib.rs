@@ -1117,16 +1117,17 @@ pub(crate) fn finish_atomic_commit(
     let result = (|| {
         // Issue #323 (PR #328 second review round): fresh read, not a
         // stale snapshot from when the temp file was created.
-        match std::fs::metadata(target) {
+        let access_list = match std::fs::metadata(target) {
             Ok(meta) => {
                 tmp.set_permissions(meta.permissions())?;
-                filemeta::carry_over(target, &tmp);
+                Some(filemeta::carry_over(target, &tmp))
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 // Brand new file: no prior permission model to restore.
+                None
             }
             Err(e) => return Err(e),
-        }
+        };
         tmp.sync_all()?;
         drop(tmp);
         // Issue #324 (PR #328 third review round): stat *after* closing,
@@ -1138,6 +1139,9 @@ pub(crate) fn finish_atomic_commit(
         // content is committed -- a parent-directory sync failure below is
         // a durability-confirmation gap, not a write failure.
         std::fs::rename(&tmp_path, target)?;
+        if let Some(access_list) = access_list {
+            access_list.apply();
+        }
         if let Some(dir) = target.parent() {
             leftovers::sweep_once(dir);
         }

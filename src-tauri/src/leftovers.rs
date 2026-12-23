@@ -27,11 +27,17 @@ fn is_temporary_name(name: &str) -> bool {
 }
 
 fn sweep(dir: &Path, now: SystemTime) {
+    let own = format!("{MARKER}{}-", std::process::id());
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
     for entry in entries.flatten() {
-        if !entry.file_name().to_str().is_some_and(is_temporary_name) {
+        let name = entry.file_name();
+        // Ours may be older after a long sleep, or by a server's clock.
+        if !name
+            .to_str()
+            .is_some_and(|name| is_temporary_name(name) && !name.contains(&own))
+        {
             continue;
         }
         // Doesn't follow a symlink.
@@ -58,7 +64,9 @@ pub(crate) fn sweep_once(dir: &Path) {
         .insert(dir.to_path_buf());
     if first {
         let dir = dir.to_path_buf();
-        std::thread::spawn(move || sweep(&dir, SystemTime::now()));
+        // Not `thread::spawn`, which panics when no thread can be started:
+        // the save this follows has already succeeded.
+        let _ = std::thread::Builder::new().spawn(move || sweep(&dir, SystemTime::now()));
     }
 }
 
@@ -95,6 +103,8 @@ mod tests {
         let leftover = dir.join(".a.txt.mojidori-tmp-1-2-3");
         let document = dir.join("a.txt");
         let folder = dir.join(".b.txt.mojidori-tmp-1-2-3");
+        let ours = crate::tmp_candidate_path(&dir, "a.txt");
+        std::fs::write(&ours, "x").unwrap();
         std::fs::write(&leftover, "x").unwrap();
         std::fs::write(&document, "x").unwrap();
         std::fs::create_dir(&folder).unwrap();
@@ -105,6 +115,7 @@ mod tests {
         sweep(&dir, SystemTime::now() + ABANDONED_AFTER * 2);
         assert!(!leftover.exists());
         assert!(document.exists());
+        assert!(ours.exists());
         assert!(folder.exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
