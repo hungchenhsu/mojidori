@@ -649,6 +649,11 @@ export function paletteCommands(locale: string): Promise<PaletteCommand[]> {
   return invoke<PaletteCommand[]>("palette_commands", { locale });
 }
 
+/** The menu's shortcuts as [item id, Tauri accelerator] pairs. */
+export function menuShortcuts(): Promise<[string, string][]> {
+  return invoke<[string, string][]>("menu_shortcuts");
+}
+
 /** Files queued by the OS (file association / CLI) before startup. */
 export function takePendingFiles(): Promise<string[]> {
   return invoke<string[]>("take_pending_files");

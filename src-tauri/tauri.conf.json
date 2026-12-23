@@ -15,7 +15,8 @@
       {
         "title": "Mojidori",
         "width": 1080,
-        "height": 720
+        "height": 720,
+        "browserAcceleratorKeys": false
       }
     ],
     "security": {
