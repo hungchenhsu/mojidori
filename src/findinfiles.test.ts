@@ -307,7 +307,45 @@ describe("showFindInFiles — plain search generation guard (issue #215)", () =>
     await flush();
 
     const status = panel.querySelector(".fif-status") as HTMLElement;
+    expect(status.textContent).toBe("");
+  });
+
+  it("a query edited mid-search clears the status and can be searched at once", async () => {
+    openDialog.mockResolvedValue("/some/folder");
+    const resolvers: Array<(value: SearchResults) => void> = [];
+    searchInFolder.mockImplementation(
+      () => new Promise((resolve) => resolvers.push(resolve)),
+    );
+    showFindInFiles(() => {});
+    const panel = document.querySelector(".fif-panel") as HTMLElement;
+    (panel.querySelector(".fif-folder") as HTMLButtonElement).click();
+    await flush();
+    const status = panel.querySelector(".fif-status") as HTMLElement;
+    const queryInput = panel.querySelector('input[type="text"]') as HTMLInputElement;
+    const enter = () =>
+      queryInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    queryInput.value = "first";
+    enter();
+    enter();
+    expect(resolvers).toHaveLength(1);
+
+    queryInput.value = "second";
+    queryInput.dispatchEvent(new Event("input"));
+    expect(status.textContent).toBe("");
+    enter();
+    expect(resolvers).toHaveLength(2);
     expect(status.textContent).toBe(t("findInFiles.searching"));
+
+    // The older response arriving last must not end the newer search.
+    resolvers[0](results([{ path: "/some/folder/old.txt", line: 1, preview: "old" }]));
+    await flush();
+    enter();
+    expect(resolvers).toHaveLength(2);
+    expect(panel.querySelectorAll(".fif-item")).toHaveLength(0);
+    resolvers[1](results([{ path: "/some/folder/new.txt", line: 1, preview: "new" }]));
+    await flush();
+    expect(panel.querySelectorAll(".fif-item")).toHaveLength(1);
+    searchInFolder.mockReset();
   });
 });
 

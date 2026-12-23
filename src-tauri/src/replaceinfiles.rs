@@ -7,8 +7,8 @@
 //! Search semantics mirror `search.rs`: a match never spans two lines,
 //! `use_regex: false` treats `query` as a literal substring, and
 //! `case_sensitive: false` folds case (Unicode-aware, matching
-//! `regex::RegexBuilder::case_insensitive`, exactly as `search.rs`'s own
-//! `Matcher` already does). **v1 scope, by design**: `replacement` is
+//! `regex::RegexBuilder::case_insensitive`, which `search.rs` shares through
+//! [`build_matcher`]). **v1 scope, by design**: `replacement` is
 //! always inserted as a literal string, even in regex mode — a literal
 //! `"$1"` in `replacement` is never expanded to a captured group. Every
 //! match (scan's count, execute's replacement) is produced by the same
@@ -49,9 +49,9 @@
 //!   untouched line (e.g. Big5's duplicate mapping `8E 69` for "箸", which
 //!   `encoding::encode` would otherwise canonicalize to `BA E6` — see
 //!   `encoding.rs`'s "Round-trip contract" doc and issue #96) survives
-//!   completely untouched. Only a matched segment's *content* bytes are
-//!   decoded, replaced, and re-encoded; its terminator bytes are still
-//!   copied verbatim, never touched.
+//!   completely untouched. In a matched segment only the matches are
+//!   replaced; the bytes around them and the terminator are copied verbatim
+//!   (see [`replace_in_line`]).
 //! - **Fallback, whole-file re-encode ([`whole_file_replace`])**: for the
 //!   two excluded families, for two different reasons:
 //!   - **UTF-16LE/BE**: `0x0A`/`0x0D` can legally appear as half of an
@@ -130,8 +130,8 @@
 //!   (temp file + rename — see `lib.rs`'s doc comment), the same
 //!   atomic-commit machinery every other write path in this app shares.
 //! - **Lossy two-phase gate**: since only `replacement`'s own characters
-//!   can newly become unmappable (everything else in a line already
-//!   round-tripped through this file's own encoding once via decode), scan
+//!   can newly become unmappable (everything else in a line is copied as
+//!   bytes; decoding alone would not guarantee it can be encoded again), scan
 //!   predicts loss cheaply by probing `replacement` alone
 //!   (`encoding::encode`'s own `unmappable` flag — the same probing
 //!   primitive `normalize::UnmappableScanner` is built on, just without
@@ -245,7 +245,7 @@ pub struct ReplaceScanReport {
     /// folder itself failing to open is a harder failure — this command
     /// rejects outright instead of returning an empty-looking report.
     pub scan_errors: Vec<ScanError>,
-    /// True when the scan stopped after `MAX_ENTRIES` reportable entries;
+    /// True when the scan stopped after `MAX_ENTRIES` files with matches;
     /// more of the folder may not have been examined at all.
     pub truncated: bool,
 }
@@ -284,7 +284,7 @@ pub struct ReplaceExecuteEntry {
 /// trivial empty report — matching `search.rs::search_in_folder`'s own
 /// empty-query convention, which is a friendlier "nothing to show" UX for
 /// a read-only dry run than an error.
-fn build_matcher(
+pub(crate) fn build_matcher(
     query: &str,
     case_sensitive: bool,
     use_regex: bool,
@@ -506,6 +506,10 @@ fn scan_one_file(
     }
 
     let ext_hint = crate::prefs::extension_encoding_for(extension_encodings, path);
+    // Same rule as Find in Files: not text, so not part of the report.
+    if encoding::looks_binary(&bytes, ext_hint.as_deref()) {
+        return None;
+    }
     let decoded = encoding::decode_auto_with_extension(&bytes, ext_hint.as_deref());
     if decoded.malformed {
         return Some(ReplaceScanEntry {
@@ -588,8 +592,11 @@ pub fn scan_replace_in_folder_with_extensions(
     let mut entries = Vec::new();
     let mut truncated = false;
     let mut lossy_cache: HashMap<String, bool> = HashMap::new();
+    // Skipped files have their own cap: sharing one would let enough of them
+    // hide every real match, and a folder of large media files has thousands.
+    let (mut matched, mut skipped) = (0usize, 0usize);
     for path in &files {
-        if entries.len() >= MAX_ENTRIES {
+        if matched >= MAX_ENTRIES {
             truncated = true;
             break;
         }
@@ -600,8 +607,22 @@ pub fn scan_replace_in_folder_with_extensions(
             &mut lossy_cache,
             extension_encodings,
         ) {
+            if entry.skipped_reason.is_none() {
+                matched += 1;
+            } else {
+                skipped += 1;
+                if skipped > MAX_ENTRIES {
+                    continue;
+                }
+            }
             entries.push(entry);
         }
+    }
+    if skipped > MAX_ENTRIES {
+        scan_errors.push(ScanError {
+            path: folder,
+            message: format!("{} more files were skipped", skipped - MAX_ENTRIES),
+        });
     }
     Ok(ReplaceScanReport {
         entries,
@@ -640,10 +661,10 @@ pub fn scan_replace_in_folder<R: Runtime>(
 
 /// ASCII-compatible stateless encodings: raw file bytes are split into line
 /// segments; an unmatched segment is copied to the output byte-for-byte
-/// (content and terminator both), never decoded at all. A matched
-/// segment's content bytes are decoded, replaced, and re-encoded — its
-/// terminator bytes are still copied verbatim, untouched. See the module
-/// doc for the full rationale. Returns `(output bytes, replaced count,
+/// (content and terminator both). In a matched segment only the matches
+/// themselves change (see [`replace_in_line`]); its other bytes and its
+/// terminator are copied verbatim. See the module doc for the full
+/// rationale. Returns `(output bytes, replaced count,
 /// whether any replacement was unmappable in `encoding`)`.
 fn line_level_replace(
     bytes: &[u8],
@@ -685,13 +706,94 @@ fn line_level_replace(
             continue;
         }
         replaced_count += count;
-        let new_content = matcher.replace_all(&content, regex::NoExpand(replacement));
-        let (new_bytes, _, unmappable) = encoding.encode(&new_content);
-        unmappable_any |= unmappable;
-        out.extend_from_slice(&new_bytes);
+        unmappable_any |= replace_in_line(
+            encoding,
+            content_bytes,
+            &content,
+            matcher,
+            replacement,
+            &mut out,
+        );
         out.extend_from_slice(terminator_bytes);
     }
     (out, replaced_count, unmappable_any)
+}
+
+/// Append `bytes` (one line, decoded as `content`) to `out` with every match
+/// replaced, copying the bytes between matches instead of re-encoding them.
+/// Re-encoding would change text the user never matched: some valid
+/// sequences decode to a character the encoder writes differently (issue
+/// #96) or can't write at all (Shift_JIS user-defined characters, EUC-JP's
+/// JIS X 0212 plane), which would turn into a literal `&#57344;`. Returns
+/// whether anything written was unmappable.
+fn replace_in_line(
+    encoding: &'static Encoding,
+    bytes: &[u8],
+    content: &str,
+    matcher: &regex::Regex,
+    replacement: &str,
+    out: &mut Vec<u8>,
+) -> bool {
+    let (replacement_bytes, _, mut unmappable) = encoding.encode(replacement);
+    let boundaries = unit_boundaries(encoding, bytes, content.len());
+    let byte_at = |text_offset: usize| {
+        let boundaries = boundaries.as_ref()?;
+        let index = boundaries
+            .binary_search_by_key(&text_offset, |&(_, text)| text)
+            .ok()?;
+        Some(boundaries[index].0)
+    };
+    let mut keep = |from: usize, to: usize, out: &mut Vec<u8>| {
+        if let (Some(start), Some(end)) = (byte_at(from), byte_at(to)) {
+            out.extend_from_slice(&bytes[start..end]);
+            return;
+        }
+        // A match edge inside one byte sequence: Big5 has four that decode
+        // to two characters each. Only re-encoding can split those.
+        let (encoded, _, lossy) = encoding.encode(&content[from..to]);
+        unmappable |= lossy;
+        out.extend_from_slice(&encoded);
+    };
+    let mut last = 0;
+    for found in matcher.find_iter(content) {
+        keep(last, found.start(), out);
+        out.extend_from_slice(&replacement_bytes);
+        last = found.end();
+    }
+    keep(last, content.len(), out);
+    unmappable
+}
+
+/// Offsets where one encoded character ends and the next begins, as (byte
+/// offset, offset in the decoded text), including both ends. `None` if the
+/// walk disagrees with the whole-line decode, so the caller falls back.
+fn unit_boundaries(
+    encoding: &'static Encoding,
+    bytes: &[u8],
+    text_len: usize,
+) -> Option<Vec<(usize, usize)>> {
+    /// The longest sequence of any encoding: UTF-8 and gb18030.
+    const MAX_UNIT: usize = 4;
+    let mut boundaries = Vec::with_capacity(bytes.len() + 1);
+    let (mut byte, mut text) = (0, 0);
+    boundaries.push((byte, text));
+    while byte < bytes.len() {
+        // Callers only pass ASCII-compatible encodings, so an ASCII byte at
+        // the start of a unit is always that one character.
+        let (unit_bytes, unit_text) = if bytes[byte].is_ascii() {
+            (1, 1)
+        } else {
+            (1..=MAX_UNIT.min(bytes.len() - byte)).find_map(|len| {
+                let unit = &bytes[byte..byte + len];
+                let decoded = encoding.decode_without_bom_handling_and_without_replacement(unit)?;
+                (!decoded.is_empty()).then_some((len, decoded.len()))
+            })?
+        };
+        byte += unit_bytes;
+        text += unit_text;
+        boundaries.push((byte, text));
+    }
+    (text == text_len).then_some(boundaries)
 }
 
 /// UTF-16LE/BE and ISO-2022-JP fallback: `decoded.content` (already fully
@@ -805,6 +907,13 @@ fn execute_one(
     }
 
     let ext_hint = crate::prefs::extension_encoding_for(extension_encodings, path);
+    if encoding::looks_binary(&bytes, ext_hint.as_deref()) {
+        return err_entry(
+            path_str,
+            STATUS_DECODE_ERROR,
+            "File is not text; skipped, not written".to_string(),
+        );
+    }
     let decoded = encoding::decode_auto_with_extension(&bytes, ext_hint.as_deref());
     if decoded.malformed {
         return err_entry(
@@ -1148,6 +1257,100 @@ mod tests {
         );
 
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Text around a match is copied, not re-encoded, in every encoding
+    /// where decoding a character and encoding it again would not give the
+    /// same bytes back.
+    #[test]
+    fn text_around_a_match_keeps_its_exact_bytes() {
+        let cases: &[(&str, &[u8])] = &[
+            // Duplicate mapping: re-encoding writes BA E6.
+            ("Big5", &[0x8E, 0x69]),
+            // Decodes to two characters (U+00CA U+0304).
+            ("Big5", &[0x88, 0x62]),
+            // User-defined characters: the encoder can't write U+E000.
+            ("Shift_JIS", &[0xF0, 0x40]),
+            // JIS X 0212, three bytes: decode-only.
+            ("EUC-JP", &[0x8F, 0xB0, 0xA1]),
+            ("gb18030", &[0x81, 0x30, 0x81, 0x30]),
+            ("UTF-8", "中🚀".as_bytes()),
+            ("windows-1252", &[0xE9, 0x80]),
+        ];
+        let matcher = build_matcher("old", true, false).unwrap();
+        for &(label, odd) in cases {
+            let encoding = Encoding::for_label(label.as_bytes()).unwrap();
+            let line = |word: &[u8]| [odd, word, odd, word, odd].concat();
+            let mut input = line(b"old");
+            input.extend_from_slice(b"\r\n");
+            let mut expected = line(b"new!");
+            expected.extend_from_slice(b"\r\n");
+            let (out, count, unmappable) =
+                line_level_replace(&input, false, encoding, &matcher, "new!");
+            assert_eq!(count, 2, "{label}");
+            assert!(!unmappable, "{label}");
+            assert_eq!(out, expected, "{label}");
+        }
+    }
+
+    /// Only the replacement can be unmappable, so consenting to a lossy
+    /// replacement never affects the text around it.
+    #[test]
+    fn a_lossy_replacement_leaves_the_rest_of_the_line_alone() {
+        let matcher = build_matcher("old", true, false).unwrap();
+        let sjis = Encoding::for_label(b"Shift_JIS").unwrap();
+        let input = [&[0xF0u8, 0x40][..], b"old", &[0xF0, 0x40]].concat();
+        let (out, _, unmappable) = line_level_replace(&input, false, sjis, &matcher, "\u{1F680}");
+        assert!(unmappable);
+        assert_eq!(
+            out,
+            [&[0xF0u8, 0x40][..], b"&#128640;", &[0xF0, 0x40]].concat()
+        );
+    }
+
+    /// A match that ends between the two characters of one Big5 sequence
+    /// can't copy bytes there; the leftover character has no Big5 form.
+    #[test]
+    fn a_match_inside_one_big5_sequence_is_reported_as_lossy() {
+        let matcher = build_matcher("\u{CA}", true, false).unwrap();
+        let big5 = Encoding::for_label(b"Big5").unwrap();
+        let (_, count, unmappable) =
+            line_level_replace(&[b'a', 0x88, 0x62], false, big5, &matcher, "E");
+        assert_eq!(count, 1);
+        assert!(unmappable);
+    }
+
+    #[test]
+    fn skipped_files_do_not_use_up_the_match_cap_and_binaries_are_left_out() {
+        let dir = fixture_dir("cap");
+        for i in 0..MAX_ENTRIES + 5 {
+            // The BOM says UTF-8, and the last byte isn't.
+            std::fs::write(dir.join(format!("a{i:04}.txt")), b"\xEF\xBB\xBFneedle \xFF").unwrap();
+        }
+        std::fs::write(dir.join("m.bin"), b"\0\0needle").unwrap();
+        std::fs::write(dir.join("z.txt"), "needle").unwrap();
+        let report = scan_replace_in_folder_with_extensions(
+            dir.to_string_lossy().into_owned(),
+            "needle".into(),
+            true,
+            false,
+            "x".into(),
+            &[],
+        )
+        .unwrap();
+        assert!(!report.truncated);
+        let matched: Vec<_> = report
+            .entries
+            .iter()
+            .filter(|e| e.match_count > 0)
+            .collect();
+        assert_eq!(matched.len(), 1);
+        assert!(matched[0].path.ends_with("z.txt"));
+        assert!(report.entries.iter().all(|e| !e.path.ends_with("m.bin")));
+        assert_eq!(report.entries.len(), MAX_ENTRIES + 1);
+        assert_eq!(report.scan_errors.len(), 1);
+        assert_eq!(report.scan_errors[0].message, "5 more files were skipped");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Failing-test-first, requirement 4: UTF-16 always takes the

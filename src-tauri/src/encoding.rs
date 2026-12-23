@@ -201,6 +201,24 @@ pub fn decode_auto_with_extension(bytes: &[u8], ext_encoding: Option<&str>) -> D
     }
 }
 
+/// Whether a folder-wide operation should leave this file alone because it
+/// is not text: an early NUL byte, unless the file is UTF-16, where NUL is
+/// half of every ASCII character. UTF-16 is recognized by its BOM, or by the
+/// user's own per-extension preference for a file without one.
+pub fn looks_binary(bytes: &[u8], ext_encoding: Option<&str>) -> bool {
+    // UTF-32LE, which `for_bom` would take for UTF-16LE. Nothing here can
+    // decode it.
+    if bytes.starts_with(&[0xFF, 0xFE, 0, 0]) {
+        return true;
+    }
+    let is_utf16 = |e: &'static Encoding| e == UTF_16LE || e == UTF_16BE;
+    if Encoding::for_bom(bytes).is_some_and(|(e, _)| is_utf16(e)) {
+        return false;
+    }
+    bytes.iter().take(8 * 1024).any(|&b| b == 0)
+        && !is_utf16(detect_with_extension(bytes, ext_encoding).chosen)
+}
+
 /// Human-readable description of a BOM for diagnostics, e.g.
 /// "UTF-8 BOM (EF BB BF)". Returns `None` when no BOM was found.
 pub fn describe_bom(bytes: &[u8]) -> Option<String> {
@@ -838,6 +856,22 @@ pub fn apply_line_ending(text: &str, line_ending: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn looks_binary_exempts_utf16_but_not_nul_bytes_in_other_files() {
+        let text = "plain text 中文\n";
+        for bom in [true, false] {
+            let le = encode(text, "UTF-16LE", bom).unwrap().0;
+            assert_eq!(looks_binary(&le, None), !bom, "BOM: {bom}");
+            assert!(!looks_binary(&le, Some("UTF-16LE")), "BOM: {bom}");
+        }
+        assert!(looks_binary(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR", None));
+        assert!(looks_binary(b"\xFF\xFE\0\0a\0\0\0", None), "UTF-32LE");
+        assert!(looks_binary(b"\0asm\x01\0\0\0", Some("Big5")));
+        assert!(!looks_binary(text.as_bytes(), None));
+        assert!(!looks_binary(&encode(text, "Big5", false).unwrap().0, None));
+        assert!(!looks_binary(b"", None));
+    }
 
     /// Detection with no per-extension preference, as `search.rs` and any
     /// caller of plain `decode_auto` exercise it.

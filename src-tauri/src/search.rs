@@ -184,58 +184,8 @@ fn read_bounded_or_scan_error(path: &Path) -> Result<Vec<u8>, ScanError> {
     Ok(bytes)
 }
 
-fn looks_binary(bytes: &[u8]) -> bool {
-    bytes.iter().take(1024).any(|&b| b == 0)
-}
-
 fn truncate_chars(text: &str, max: usize) -> String {
     text.chars().take(max).collect()
-}
-
-/// How a line is tested against the query.
-enum Matcher {
-    Literal {
-        needle: String,
-        case_sensitive: bool,
-    },
-    Regex(regex::Regex),
-}
-
-impl Matcher {
-    fn new(query: &str, case_sensitive: bool, use_regex: bool) -> Result<Self, String> {
-        if use_regex {
-            let re = regex::RegexBuilder::new(query)
-                .case_insensitive(!case_sensitive)
-                .build()
-                .map_err(|e| format!("Invalid regex: {e}"))?;
-            Ok(Matcher::Regex(re))
-        } else {
-            Ok(Matcher::Literal {
-                needle: if case_sensitive {
-                    query.to_string()
-                } else {
-                    query.to_lowercase()
-                },
-                case_sensitive,
-            })
-        }
-    }
-
-    fn matches(&self, line: &str) -> bool {
-        match self {
-            Matcher::Literal {
-                needle,
-                case_sensitive,
-            } => {
-                if *case_sensitive {
-                    line.contains(needle.as_str())
-                } else {
-                    line.to_lowercase().contains(needle.as_str())
-                }
-            }
-            Matcher::Regex(re) => re.is_match(line),
-        }
-    }
 }
 
 /// Search decoded lines of one file, appending matches. Lines are split
@@ -244,9 +194,9 @@ impl Matcher {
 /// rather than `str::lines()`, which does not recognize a lone CR
 /// (Classic Mac line endings) as a terminator at all and so would treat a
 /// whole CR-only file as a single line (issue #162).
-fn search_text(text: &str, matcher: &Matcher, path: &str, out: &mut Vec<SearchMatch>) {
+fn search_text(text: &str, matcher: &regex::Regex, path: &str, out: &mut Vec<SearchMatch>) {
     for (index, line) in linebreak::split_str_lines(text).into_iter().enumerate() {
-        if matcher.matches(line) {
+        if matcher.is_match(line) {
             out.push(SearchMatch {
                 path: path.to_string(),
                 line: index + 1,
@@ -284,7 +234,10 @@ pub fn search_in_folder_with_extensions(
             scan_errors: Vec::new(),
         });
     }
-    let matcher = Matcher::new(&query, case_sensitive, use_regex)?;
+    // The same matcher Replace in Files uses, so both features agree on what
+    // counts as a match, including which letters are equal when case is
+    // ignored.
+    let matcher = crate::replaceinfiles::build_matcher(&query, case_sensitive, use_regex)?;
 
     // Fail closed if the root folder itself can't even be listed (doesn't
     // exist, permissions revoked, vanished) — issue #130, mirroring
@@ -312,10 +265,10 @@ pub fn search_in_folder_with_extensions(
                 continue;
             }
         };
-        if looks_binary(&bytes) {
+        let ext_hint = crate::prefs::extension_encoding_for(extension_encodings, file);
+        if encoding::looks_binary(&bytes, ext_hint.as_deref()) {
             continue;
         }
-        let ext_hint = crate::prefs::extension_encoding_for(extension_encodings, file);
         let decoded = encoding::decode_auto_with_extension(&bytes, ext_hint.as_deref());
         // Issue #214: a decode that doesn't come back clean must not be
         // searched at all -- `decoded.content` for a malformed decode is
@@ -395,6 +348,54 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn finds_matches_in_utf16_files() {
+        let dir = fixture_dir("utf16");
+        for (name, label) in [("le.txt", "UTF-16LE"), ("be.txt", "UTF-16BE")] {
+            let bytes = encoding::encode("first\n搜尋目標\n", label, true)
+                .unwrap()
+                .0;
+            std::fs::write(dir.join(name), bytes).unwrap();
+        }
+        std::fs::write(dir.join("image.png"), b"\x89PNG\0\0first").unwrap();
+        let results = search_in_folder_with_extensions(
+            dir.to_string_lossy().into_owned(),
+            "目標".into(),
+            false,
+            false,
+            &[],
+        )
+        .unwrap();
+        assert_eq!(results.matches.len(), 2);
+        assert!(results.matches.iter().all(|m| m.line == 2));
+        assert_eq!(results.files_scanned, 2, "the binary file is skipped");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ignoring_case_matches_the_same_letters_as_replace_in_files() {
+        let dir = fixture_dir("fold");
+        // Final sigma and the long s only fold together under Unicode case
+        // folding, not under lowercasing.
+        std::fs::write(dir.join("a.txt"), "ΟΔΟΣ\nοδος\nοδοσ\n").unwrap();
+        let folder = dir.to_string_lossy().into_owned();
+        let found =
+            search_in_folder_with_extensions(folder.clone(), "οδος".into(), false, false, &[])
+                .unwrap();
+        let replaced = crate::replaceinfiles::scan_replace_in_folder_with_extensions(
+            folder,
+            "οδος".into(),
+            false,
+            false,
+            "x".into(),
+            &[],
+        )
+        .unwrap();
+        assert_eq!(found.matches.len(), 3);
+        assert_eq!(replaced.entries[0].match_count, 3);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -936,7 +937,7 @@ mod tests {
     /// preview; it must be line 2 with just "needle" as the preview.
     #[test]
     fn search_text_recognizes_lone_cr_as_a_line_terminator() {
-        let matcher = Matcher::new("needle", true, false).unwrap();
+        let matcher = crate::replaceinfiles::build_matcher("needle", true, false).unwrap();
         let mut out = Vec::new();
         search_text("first\rneedle\rthird", &matcher, "doc.txt", &mut out);
         assert_eq!(out.len(), 1, "{out:?}");
@@ -951,7 +952,7 @@ mod tests {
     /// lines plus a spurious empty line.
     #[test]
     fn search_text_crlf_terminator_unchanged() {
-        let matcher = Matcher::new("needle", true, false).unwrap();
+        let matcher = crate::replaceinfiles::build_matcher("needle", true, false).unwrap();
         let mut out = Vec::new();
         search_text("first\r\nneedle\r\nthird", &matcher, "doc.txt", &mut out);
         assert_eq!(out.len(), 1, "{out:?}");
@@ -963,7 +964,7 @@ mod tests {
     /// `str::lines()`.
     #[test]
     fn search_text_lf_terminator_unchanged() {
-        let matcher = Matcher::new("needle", true, false).unwrap();
+        let matcher = crate::replaceinfiles::build_matcher("needle", true, false).unwrap();
         let mut out = Vec::new();
         search_text("first\nneedle\nthird", &matcher, "doc.txt", &mut out);
         assert_eq!(out.len(), 1, "{out:?}");
@@ -975,7 +976,7 @@ mod tests {
     /// 1-based line numbers for a match on any of them.
     #[test]
     fn search_text_mixed_terminators_report_correct_line_numbers() {
-        let matcher = Matcher::new("needle", true, false).unwrap();
+        let matcher = crate::replaceinfiles::build_matcher("needle", true, false).unwrap();
         let mut out = Vec::new();
         // line 1: LF-terminated, line 2: CRLF-terminated, line 3: lone-CR
         // terminated (the match), line 4: LF-terminated, line 5: no
