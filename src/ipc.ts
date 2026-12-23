@@ -633,17 +633,22 @@ export function takePendingFiles(): Promise<string[]> {
   return invoke<string[]>("take_pending_files");
 }
 
-/** Tell the core that a requested quit is waiting for the user, so asking
- *  again later isn't mistaken for a frontend that stopped responding (see
+/** Tell the core that a requested quit is waiting for the user or for a
+ *  running write, so asking again later isn't mistaken for a frontend that stopped responding (see
  *  src-tauri/src/quit.rs). */
 export function quitAnswered(): Promise<void> {
   return invoke("quit_answered");
 }
 
 /** Resolves once no save, conversion, or other write is running in the
- *  core; false if that took too long. */
+ *  core; false if that took too long. The core gives up after 30 seconds.
+ *  The limit here covers the case that it never gets to run the command,
+ *  because writes to a dead volume occupy every worker thread. */
 export function waitForWrites(): Promise<boolean> {
-  return invoke<boolean>("wait_for_writes");
+  return Promise.race([
+    invoke<boolean>("wait_for_writes"),
+    new Promise<boolean>((resolve) => setTimeout(resolve, 35_000, false)),
+  ]);
 }
 
 export function saveBackup(name: string, content: string): Promise<void> {
