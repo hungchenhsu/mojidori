@@ -309,17 +309,31 @@ the open issue queue.
   0.8.40+ (0.8.40 fixes buffer-boundary handling in the two-byte legacy
   decoders used by streaming decode; MSRV 1.88) with a streaming
   round-trip test at every split point. See overlay §4.
-- [ ] Dependabot alert #1 / issue #339 (glib 0.18.5,
-  GHSA-wrw7-89jp-8q8g, fixed in glib 0.20): Linux-only, pulled in through
-  the tauri GTK stack (gtk 0.18 via tauri, tao, wry and muda; webkit2gtk
-  2.0). Do not dismiss it; fix it the next time work starts in
-  this repo. tauri 2.12.x still uses gtk 0.18; checked on crates.io
-  2026-12-18, tauri 2.13.0 (2026-11-28, MSRV 1.92) and 2.13.1 already
-  moved to gtk ^0.19 (muda 0.22, tao 0.38, wry 0.58, webkit2gtk ^3), which
-  depend on glib ^0.22. So the fix is a separate PR that bumps tauri to
-  2.13.x together with `@tauri-apps/api` 2.13 in package-lock.json (the
-  CLI's mismatch check needs the same major.minor) after reading the
-  2.13 changelog. First check the latest tauri on crates.io again.
+- [x] Dependabot alert #1 / issue #339 (glib 0.18.5,
+  GHSA-wrw7-89jp-8q8g): tauri 2.12.7 → 2.13.1, which moves the Linux GTK
+  stack to gtk 0.19 / glib 0.22.11. tauri-plugin-dialog had to move with it
+  (2.7.2 → 2.9.0), because its rfd 0.16 held gtk-sys at 0.18. The JS
+  packages follow: `@tauri-apps/api` 2.13.0, `@tauri-apps/plugin-dialog`
+  2.9.0 and `@tauri-apps/cli` 2.13.1. The CLI bump ends the
+  `STATIC_VCRUNTIME` warning and makes `tauri build` record the app version
+  in each updater signature; updater 2.14.1 compares it with the feed's
+  `version` when it is present, and both come from `tauri.conf.json`.
+  The CLI also brings bundler 2.11.1: the NSIS installer now closes a
+  running app through the Restart Manager instead of killing it, and quotes
+  the file-association command.
+  The same pass fixed what `cargo deny` found and Dependabot had not
+  reported: serde_json 1.0.150 → 1.0.157 (RUSTSEC-2026-0649, -0650,
+  -0659), url 2.5.8 → 2.5.9 (RUSTSEC-2026-0592), the yanked serde 1.0.229,
+  async-executor 1.14.0 and pin-project-lite 0.2.17; and `npm audit`:
+  parse5 8.0.1 → 8.1.1 (GHSA-wp8c-jm64-5g84, dev-only through jsdom).
+  CI gained a Linux `cargo check` job, since no job built the GTK stack.
+  `security.yml` now runs `cargo deny` and `npm audit` on dependency
+  changes and every week.
+  To check by hand at the next release: each `latest.json` signature's
+  trusted comment carries the right `version:`; the app starts on macOS and
+  Windows (menus, dialogs, window state, file associations); running the new
+  Windows installer over an open app keeps unsaved tabs; and an installed
+  0.9.0 updates to the new version.
 - [x] tauri-plugin-updater 2.10.1 → 2.14.1 for the `zip` advisories
   (Dependabot #35, #38, #39; zip 4.6.1 → 9.10.0). 2.14.1 needs
   `tauri` ^2.12, so tauri 2.11.5 → 2.12.7 moved with it (wry, tao, muda
