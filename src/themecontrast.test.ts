@@ -89,6 +89,25 @@ describe("theme text contrast", () => {
           `${name} --warning on --warning-soft over --${bg} (${tinted})`,
         ).toBeGreaterThanOrEqual(4.5);
       }
+      // The editor: syntax colors on the page and on the active line. Keyword
+      // and comment refer to other tokens (styles.css :root).
+      const activeLine = composite(selector, "bg-active-line", t["bg-base"]);
+      for (const token of [
+        "accent",
+        "fg-faint",
+        "syn-string",
+        "syn-number",
+        "syn-function",
+        "syn-type",
+      ]) {
+        for (const bg of [t["bg-base"], activeLine]) {
+          expect(contrast(t[token], bg), `${name} --${token} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+      // A search match, also on the active line, uses --fg
+      // (editor-theme.ts).
+      const match = composite(selector, "accent-soft", activeLine);
+      expect(contrast(t.fg, match), `${name} match on ${match}`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(t["fg-muted"], t["bg-base"])).toBeGreaterThanOrEqual(6.5);
       expect(
         contrast(t["fg-muted"], t["bg-base"]) / contrast(t["fg-faint"], t["bg-base"]),

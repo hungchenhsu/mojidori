@@ -63,7 +63,7 @@ export const editorBaseThemeSpec = {
     backgroundColor: "var(--bg-selection) !important",
   },
   ".cm-activeLine": {
-    backgroundColor: "var(--accent-soft)",
+    backgroundColor: "var(--bg-active-line)",
   },
   ".cm-activeLineGutter": {
     backgroundColor: "var(--accent-soft)",
@@ -78,6 +78,14 @@ export const editorBaseThemeSpec = {
   ".cm-searchMatch": {
     backgroundColor: "var(--accent-soft)",
     outline: "1px solid var(--accent)",
+  },
+  // Plain text color for every match: syntax colors, comments above all, are
+  // too faint on the tint (#389) and on the selection behind the current
+  // match (#329). `color` on the match alone isn't enough, because a syntax
+  // decoration nested inside it has its own color; hence the `*`, and
+  // `!important` to beat that rule's specificity.
+  ".cm-searchMatch, .cm-searchMatch *": {
+    color: "var(--fg) !important",
   },
   // Issue #329: pressing Enter in the search panel moves CM6's actual
   // selection onto this match — @codemirror/search only ever adds the
@@ -118,7 +126,7 @@ export const editorBaseThemeSpec = {
   //     The only background left is `.cm-selectionBackground`'s existing,
   //     already-shipped single translucent layer — the same one every
   //     ordinary text selection already uses.
-  //   - `color: var(--fg) !important` (below, on a separate, wider rule),
+  //   - `color: var(--fg) !important` (on the wider rule for every match),
   //     rather than leaving whatever color the underlying text already
   //     had. A match can land inside syntax-highlighted text (e.g.
   //     searching a word that appears in a comment), and this app's syntax
@@ -141,24 +149,6 @@ export const editorBaseThemeSpec = {
     backgroundColor: "transparent",
     outline: "2px solid var(--accent)",
   },
-  // Separate, wider rule (not merged into the one above) because it also
-  // needs to reach any syntax-highlighting decoration CM6 nests *inside*
-  // a selected match for a partially-overlapping token (e.g. matching
-  // "TODO" inside a longer highlighted comment): `color` is inherited, but
-  // a descendant's own explicit `color` from a syntax rule always wins
-  // over simple inheritance from an ancestor, no matter how that
-  // ancestor's rule is written — `!important` alone only arbitrates
-  // between rules that target the *same* element, it does not let a
-  // parent's color bleed through past a child's own declared style. Only
-  // a selector that also explicitly targets the descendant (the `*` here)
-  // — combined with `!important` to beat the syntax rule's own specificity
-  // for that descendant — is guaranteed to win regardless of exactly how
-  // @codemirror/search and @codemirror/language happen to nest or flatten
-  // overlapping decorations for a given match.
-  ".cm-searchMatch.cm-searchMatch-selected, .cm-searchMatch.cm-searchMatch-selected *":
-    {
-      color: "var(--fg) !important",
-    },
   ".cm-panels": {
     backgroundColor: "var(--bg-raised)",
     color: "var(--fg)",
