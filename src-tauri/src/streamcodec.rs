@@ -86,9 +86,9 @@ pub(crate) fn decode_chunk(decoder: &mut Decoder, mut raw: &[u8], is_last: bool)
 /// character rather than failing outright, so this always returns real
 /// bytes for the whole of `text` regardless of the `bool`; callers decide
 /// independently whether writing those substituted bytes is acceptable
-/// (`streamreplace.rs` treats any unmappable output as a should-never-happen
-/// abort since it only ever re-encodes characters that already round-tripped
-/// through the same encoding once; `streamconvert.rs` treats it as the
+/// (`streamreplace.rs` aborts on any unmappable output, which is rare: it
+/// takes a character that the encoding can only decode, next to a match;
+/// `streamconvert.rs` treats it as the
 /// expected lossy-conversion case, gated behind its own `allow_lossy`).
 pub(crate) fn encode_chunk(
     encoder: &mut Encoder,

@@ -551,8 +551,36 @@ fn try_repair(
     if detector.guess(None, true) != original {
         return None;
     }
+    // For a UTF-8 original, the detector says nothing: it answers UTF-8 for
+    // any valid UTF-8, which the strict decode already established.
+    if original == UTF_8 && looks_like_separated_letters(&bytes[..clean_len]) {
+        return None;
+    }
     let ratio = cjk_ratio(&repaired);
     Some((repaired, ratio))
+}
+
+/// Whether valid UTF-8 `bytes` have the shape of real text in a single-byte
+/// encoding that consists of single letters and separators, such as the
+/// Arabic enumeration "س، ش، ص، ض،" (issue #338). There, each letter becomes
+/// the lead byte of a two-byte sequence and the separator always the same
+/// final byte, so more different lead bytes than final bytes occur. Real
+/// UTF-8 is the opposite: the letters of one script share a few lead bytes.
+///
+/// Below four different lead bytes there is too little to tell. Short real
+/// text gets that far ("© Société"), and only very rarely to four.
+fn looks_like_separated_letters(bytes: &[u8]) -> bool {
+    const MIN_LEADS: usize = 4;
+    let mut leads = [false; 256];
+    let mut finals = [false; 256];
+    for pair in bytes.windows(2) {
+        if (0xC2..=0xDF).contains(&pair[0]) {
+            leads[usize::from(pair[0])] = true;
+            finals[usize::from(pair[1])] = true;
+        }
+    }
+    let count = |seen: &[bool; 256]| seen.iter().filter(|&&s| s).count();
+    count(&leads) >= MIN_LEADS && count(&leads) > count(&finals)
 }
 
 /// Detect candidate mojibake repairs for `content`. Samples at most
@@ -643,6 +671,66 @@ pub fn apply_mojibake_repair(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn pairs_offered(text: &str) -> Vec<(String, String)> {
+        detect_mojibake(text.to_string())
+            .into_iter()
+            .map(|c| (c.intermediate, c.original))
+            .collect()
+    }
+
+    /// Issue #338.
+    #[test]
+    fn real_text_of_single_letters_and_separators_gets_no_utf8_candidate() {
+        for text in [
+            "س، ش، ص، ض، ط، ظ، ع، غ،",
+            "ВЁ ГЁ ДЁ ЕЁ ЖЁ ЗЁ",
+            "А· Б· В· Г· Д· Е·",
+        ] {
+            let offered = pairs_offered(text);
+            assert!(
+                offered.iter().all(|(_, original)| original != "UTF-8"),
+                "{text}: {offered:?}"
+            );
+        }
+        // Not covered: windows-1251 text read as KOI8. The detector does
+        // check that pair, and agrees with it.
+        assert!(!pairs_offered("ВЁ ГЁ ДЁ ЕЁ ЖЁ ЗЁ").is_empty());
+    }
+
+    /// The gate for the test above must not reject real repairs, not even
+    /// short, mixed, or truncated ones.
+    #[test]
+    fn real_utf8_mojibake_still_gets_its_candidate() {
+        let long = "Größe, café, naïve — 100 € ".repeat(4000);
+        for text in [
+            "é",
+            "café",
+            "§ é ī š",
+            "Ærøskøbing, Ålesund, Łódź",
+            "Größe 中文 Привет Ελλάδα",
+            "日本語の文字",
+            "Привет, мир",
+            "🚀 ok ✅ done",
+            "© 2019–2024 Société Générale",
+            "¡Mamá, papá, acá está!",
+            "Máš čas, nebo máš práci?",
+            "Değişiklik değişti",
+            "đã được lưu",
+            "上我們要",
+            "一度お試",
+            &long,
+        ] {
+            let (garbled, malformed) = WINDOWS_1252.decode_without_bom_handling(text.as_bytes());
+            assert!(!malformed);
+            let offered = pairs_offered(&garbled);
+            assert!(
+                offered.contains(&("windows-1252".into(), "UTF-8".into())),
+                "{}: {offered:?}",
+                truncate_chars(text, 40)
+            );
+        }
+    }
 
     /// Realistic, reasonably long Traditional Chinese sample -- the same
     /// fixture `encoding.rs`'s own `detects_big5_from_realistic_sample`
