@@ -188,6 +188,7 @@ import {
   type Doc,
   type SpeculativeEncoding,
 } from "./tabs";
+import { within } from "./within";
 
 const defaultLineEnding = navigator.userAgent.includes("Windows")
   ? "CRLF"
@@ -4243,18 +4244,21 @@ const updaterDeps: UpdaterDeps = {
 // closing would silently break that promise, so the window stays open
 // and the user chooses: fix the problem, or discard knowingly (#63).
 let closing = false;
-// Closing takes longer for a good reason; a second Quit must not give up on
-// this window and skip the backups (quit.rs).
-let busyClosing = false;
+/** Longest wait for one backup. A write to a dead volume may never return,
+ *  and then the user has to be asked instead. */
+const BACKUP_TIMEOUT_MS = 30_000;
 void getCurrentWindow().onCloseRequested(async (event) => {
   // Still restoring: nothing here is newer than what is on disk, and the
   // tab list isn't complete enough to write back.
   if (!startupGate.isOpen) return;
   // Asked again while the first request is still being handled: one flush
   // and one dialog are enough.
+  // Closing may take longer for a good reason (a running write, the backups,
+  // a question), and every wait in it is limited, so a second Quit must not
+  // give up on this window and skip the backups (quit.rs).
+  void quitAnswered().catch(() => {});
   if (closing) {
     event.preventDefault();
-    if (busyClosing) void quitAnswered().catch(() => {});
     return;
   }
   closing = true;
@@ -4267,11 +4271,9 @@ void getCurrentWindow().onCloseRequested(async (event) => {
 
 async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
   // A save still running decides whether its document needs a backup.
-  busyClosing = true;
-  void quitAnswered().catch(() => {});
   await waitForWrites().catch(() => false);
-  busyClosing = false;
   let failedTitles: string[] = [];
+  let timeout = BACKUP_TIMEOUT_MS;
   // The window stays editable while the backups are written, so go again if
   // anything changed meanwhile. Bounded: closing must not wait forever on
   // someone who keeps typing.
@@ -4283,14 +4285,15 @@ async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
       if (!doc.dirty || doc.truncated) continue;
       const content =
         doc.id === tabs.activeId ? editor.content() : contentOf(doc.buffer);
-      if (!(await backups.flush(doc, content))) failedTitles.push(doc.title);
+      const ok = await within(backups.flush(doc, content), timeout, null);
+      // The others go to the same folder.
+      if (ok === null) timeout = 1000;
+      if (!ok) failedTitles.push(doc.title);
     }
     if (failedTitles.length > 0 || updateFlushSignature() === before) break;
   }
   if (failedTitles.length > 0) {
     event.preventDefault();
-    busyClosing = true;
-    void quitAnswered().catch(() => {});
     // A rejected dialog counts as cancel — staying open is the safe side.
     const discard = await confirmDialog(
       t("dialog.backupFailedMessage", failedTitles),
@@ -4299,11 +4302,7 @@ async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
         kind: "warning",
         okLabel: t("dialog.backupFailedDiscard"),
       },
-    )
-      .catch(() => false)
-      .finally(() => {
-        busyClosing = false;
-      });
+    ).catch(() => false);
     if (discard) {
       // Deliberately keep any backup a *previous* flush wrote, and keep
       // the session referencing it: the next launch may resurrect an
@@ -4313,7 +4312,7 @@ async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
       // sessionPersist, not a bare call: this must wait for whatever a
       // just-landed backup flush (see persistSession above) already
       // queued, or this final write could race it (v0.7 Track R).
-      await sessionPersist.persist().catch(() => {});
+      await within(sessionPersist.persist(), timeout, undefined).catch(() => {});
       // destroy() closes without re-emitting a close request.
       void getCurrentWindow().destroy();
     }
@@ -4321,7 +4320,7 @@ async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
   }
   // Same reasoning as the discard branch above: through sessionPersist so
   // this final write is ordered after anything already queued.
-  await sessionPersist.persist().catch(() => {});
+  await within(sessionPersist.persist(), timeout, undefined).catch(() => {});
 }
 
 document

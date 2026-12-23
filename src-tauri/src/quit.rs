@@ -43,8 +43,8 @@ pub fn request<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-/// The frontend is alive and is keeping the window open for now, because it
-/// has to ask the user something or wait for a running write first.
+/// The frontend is alive and has begun to close the window. That can take a
+/// while: it waits for running writes and backups, and may ask the user.
 #[tauri::command]
 pub fn quit_answered(pending: State<PendingQuit>) {
     pending.answered();
