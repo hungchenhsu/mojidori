@@ -17,7 +17,8 @@
 // in replaceinfiles-ui.ts so it's unit-testable without a DOM; this module
 // is just the wiring.
 import { installModal } from "./modal";
-import { confirm as confirmDialog, open as openDialog } from "@tauri-apps/plugin-dialog";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { confirmDialog } from "./confirm";
 import { t } from "./i18n";
 import {
   cancelSearch,
@@ -684,6 +685,7 @@ export function showFindInFiles(
     const proceed = await confirmDialog(message, {
       title: t("findInFiles.replaceButton"),
       kind: "warning",
+      okLabel: t("findInFiles.replaceExecuteButton", totals.fileCount),
     }).catch(() => false);
     if (!proceed) {
       busyReplace = false;

@@ -1,5 +1,6 @@
 // Three-way close confirmation (the native dialog plugin only offers two
 // buttons). Modal: clicking outside does nothing; Esc cancels, Enter saves.
+import { confirm, type ConfirmDialogOptions } from "@tauri-apps/plugin-dialog";
 import { installModal } from "./modal";
 import { t } from "./i18n";
 
@@ -57,4 +58,13 @@ export function showCloseConfirm(title: string): Promise<CloseChoice> {
     installModal(overlay, dialog, { role: "alertdialog", labelledBy: message });
     save.focus();
   });
+}
+
+/** A native question. The plugin's own labels are always English, so both
+ *  buttons need one. */
+export function confirmDialog(
+  message: string,
+  options: ConfirmDialogOptions & { okLabel: string },
+): Promise<boolean> {
+  return confirm(message, { cancelLabel: t("confirm.cancel"), ...options });
 }

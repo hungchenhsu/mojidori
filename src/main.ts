@@ -2,7 +2,6 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { type CloseRequestedEvent, getCurrentWindow } from "@tauri-apps/api/window";
 import {
-  confirm as confirmDialog,
   message as messageDialog,
   open as openDialog,
   save as saveDialog,
@@ -100,7 +99,7 @@ import { hasClosedTabs, popClosedTab, recordClosedTab } from "./closedtabs";
 import { showComparePreview } from "./comparepreview";
 import { lookupExtensionEncoding } from "./extensionEncodings";
 import { pushBack, pushFront } from "./chunkwindow";
-import { showCloseConfirm } from "./confirm";
+import { confirmDialog, showCloseConfirm } from "./confirm";
 import { showLossySaveConfirm } from "./lossysave";
 import { isUnchangedOnDisk, planReload } from "./reloaddecision";
 import {
