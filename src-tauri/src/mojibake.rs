@@ -563,26 +563,24 @@ fn try_repair(
 /// Whether valid UTF-8 `bytes` have the shape of real text in a single-byte
 /// encoding that consists of single letters and separators, such as the
 /// Arabic enumeration "س، ش، ص، ض،" (issue #338). There, each letter becomes
-/// a lead byte and the separator always the same continuation byte, so more
-/// different lead bytes than final bytes occur. Real UTF-8 is the opposite:
-/// the letters of one script share a few lead bytes.
+/// the lead byte of a two-byte sequence and the separator always the same
+/// final byte, so more different lead bytes than final bytes occur. Real
+/// UTF-8 is the opposite: the letters of one script share a few lead bytes.
 ///
-/// Below four sequences there is too little to tell.
+/// Below four different lead bytes there is too little to tell. Short real
+/// text gets that far ("© Société"), but not to four.
 fn looks_like_separated_letters(bytes: &[u8]) -> bool {
-    const MIN_SEQUENCES: usize = 4;
-    let mut sequences = 0;
+    const MIN_LEADS: usize = 4;
     let mut leads = [false; 256];
     let mut finals = [false; 256];
-    for (i, &byte) in bytes.iter().enumerate() {
-        if byte >= 0xC0 {
-            sequences += 1;
-            leads[usize::from(byte)] = true;
-        } else if byte >= 0x80 && bytes.get(i + 1).is_none_or(|next| next & 0xC0 != 0x80) {
-            finals[usize::from(byte)] = true;
+    for pair in bytes.windows(2) {
+        if (0xC2..=0xDF).contains(&pair[0]) {
+            leads[usize::from(pair[0])] = true;
+            finals[usize::from(pair[1])] = true;
         }
     }
     let count = |seen: &[bool; 256]| seen.iter().filter(|&&s| s).count();
-    sequences >= MIN_SEQUENCES && count(&leads) > count(&finals)
+    count(&leads) >= MIN_LEADS && count(&leads) > count(&finals)
 }
 
 /// Detect candidate mojibake repairs for `content`. Samples at most
@@ -714,6 +712,13 @@ mod tests {
             "日本語の文字",
             "Привет, мир",
             "🚀 ok ✅ done",
+            "© 2019–2024 Société Générale",
+            "¡Mamá, papá, acá está!",
+            "Máš čas, nebo máš práci?",
+            "Değişiklik değişti",
+            "đã được lưu",
+            "上我們要",
+            "一度お試",
             &long,
         ] {
             let (garbled, malformed) = WINDOWS_1252.decode_without_bom_handling(text.as_bytes());

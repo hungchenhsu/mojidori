@@ -101,8 +101,8 @@
 //! picker never offers it, and it always takes the full re-encode path.
 //! The reason is subtle enough to spell out: conditions 1–3 above are
 //! *text-level and decoder-level* guarantees, and even running the shared
-//! encoder every round could not make passthrough safe for it. A passed-through chunk's raw bytes
-//! carry their own trailing shift state, while the shared encoder's
+//! encoder every round could not make passthrough safe for it. A
+//! passed-through chunk's raw bytes carry their own trailing shift state, while the shared encoder's
 //! state after encoding that same chunk's *text* is whatever its own
 //! (discarded) output ended in — and the two can diverge: e.g. a raw
 //! tail of `ESC(J` + letters ends the *file* in Roman mode, while the
@@ -444,15 +444,12 @@ fn chunk_is_decode_self_sufficient(enc: &'static Encoding, raw: &[u8], decoded_t
 /// a chunk seam (`match_spanning_chunk_boundary_is_found`,
 /// `match_fully_inside_chunk_near_seam_is_found`).
 ///
-/// Every round still decodes and encodes exactly as before; only the
-/// *write* differs — this round's raw bytes are written verbatim, in
-/// place of the encoder's own output, exactly when the encoding is
-/// stateless (not ISO-2022-JP — see the module doc comment's
-/// stateful-exclusion section), all three passthrough conditions from
-/// the module doc comment hold, and this isn't chunk 0 of a BOM-prefixed
-/// file. See `chunk_is_decode_self_sufficient` for condition 3 and the
-/// module doc comment for why the encoder still runs unconditionally
-/// either way.
+/// A round's raw bytes are written verbatim, without encoding anything, when
+/// the encoding is stateless (not ISO-2022-JP — see the module doc comment's
+/// stateful-exclusion section), all three passthrough conditions from the
+/// module doc comment hold, and this isn't chunk 0 of a BOM-prefixed file.
+/// Every other round is encoded again. See `chunk_is_decode_self_sufficient`
+/// for condition 3.
 fn run_replace_loop(
     source: &mut std::fs::File,
     tmp: &mut std::fs::File,
@@ -1718,13 +1715,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// Contract pin for the fix's deliberate scope limit: a chunk that
-    /// *does* contain a match is still fully re-encoded, including any
-    /// non-injective byte pair elsewhere in that same chunk -- passthrough
-    /// only ever applies at chunk granularity to a chunk with zero match
-    /// involvement (see the module doc comment). Match-level (rather than
-    /// chunk-level) byte preservation is explicitly left as future work
-    /// (issue #96).
     #[test]
     fn decode_only_characters_in_an_unmatched_chunk_are_kept() {
         let dir = fixture_dir("shift-jis-user-defined");
@@ -1763,6 +1753,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Contract pin for the fix's deliberate scope limit: a chunk that
+    /// *does* contain a match is still fully re-encoded, including any
+    /// non-injective byte pair elsewhere in that same chunk -- passthrough
+    /// only ever applies at chunk granularity to a chunk with zero match
+    /// involvement (see the module doc comment). Match-level (rather than
+    /// chunk-level) byte preservation is explicitly left as future work
+    /// (issue #96).
     #[test]
     fn matching_chunk_still_canonicalizes_non_injective_pair_in_same_chunk() {
         let dir = fixture_dir("big5-same-chunk-canonicalizes");
