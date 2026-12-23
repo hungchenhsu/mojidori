@@ -24,6 +24,7 @@ mod migrate;
 mod mojibake;
 mod normalize;
 mod openfile_probe;
+mod pending_writes;
 mod prefs;
 mod quit;
 mod recent;
@@ -1183,6 +1184,7 @@ pub(crate) fn finish_atomic_commit(
 pub(crate) fn atomic_write(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<CommitOutcome> {
     use std::io::Write;
 
+    let _writing = pending_writes::begin();
     let dir = path.parent().unwrap_or_else(|| std::path::Path::new("."));
     let file_name = path
         .file_name()
@@ -1257,6 +1259,9 @@ fn save_document(
     expected_fingerprint: Option<Fingerprint>,
     force: bool,
 ) -> Result<SaveResult, String> {
+    // From the start, not only while `atomic_write` runs: encoding a large
+    // document takes time too.
+    let _writing = pending_writes::begin();
     let text = encoding::apply_line_ending(&content, &line_ending);
     let (bytes, unmappable) = encoding::encode(&text, &encoding, with_bom)?;
     if unmappable && !allow_lossy {
@@ -1543,7 +1548,9 @@ pub fn run() {
         // disk or a large file freezes the window. The frontend orders calls
         // that depend on each other by awaiting them. `watch_file` and
         // `unwatch_file` stay plain, because nobody awaits them and their
-        // order matters.
+        // order matters. Commands that write hold a `pending_writes` guard,
+        // so quitting waits for them. They block one of the runtime's worker
+        // threads (one per core) while they run.
         .invoke_handler(tauri::generate_handler![
             open_document,
             explain_detection,
@@ -1559,6 +1566,7 @@ pub fn run() {
             prefs::save_preferences,
             menu::sync_theme_menu,
             quit::quit_answered,
+            pending_writes::wait_for_writes,
             menu::sync_read_only_menu,
             menu::sync_reopen_closed_tab_menu,
             menu::sync_clear_recent_menu,
@@ -1624,6 +1632,9 @@ pub fn run() {
                     _app.state::<PendingFiles>().0.lock().unwrap().extend(paths);
                     let _ = _app.emit("mojidori://open-files", ());
                 }
+            }
+            if let tauri::RunEvent::Exit = _event {
+                pending_writes::finish_before_exit();
             }
             // Best-effort cleanup of this run's single-instance socket, if
             // this process was ever the primary (a no-op otherwise) — the

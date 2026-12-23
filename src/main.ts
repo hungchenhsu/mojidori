@@ -66,6 +66,7 @@ import {
   type OpenedDocument,
   type PaletteCommand,
   quitAnswered,
+  waitForWrites,
   type SessionData,
   type SessionFile,
 } from "./ipc";
@@ -4155,6 +4156,8 @@ void listen<string>("mojidori://menu", (event) => dispatchMenuCommand(event.payl
  *  of `flushForUpdateRestart` purely so that function's bounded-retry loop
  *  can call it more than once without duplicating the loop body. */
 async function runUpdateFlushPass(): Promise<boolean> {
+  // The Windows installer ends this process without any further notice.
+  if (!(await waitForWrites().catch(() => false))) return false;
   let ok = true;
   for (const doc of tabs.docs) {
     if (!doc.dirty || doc.truncated) continue;
@@ -4261,6 +4264,8 @@ void getCurrentWindow().onCloseRequested(async (event) => {
 });
 
 async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
+  // A save still running decides whether its document needs a backup.
+  await waitForWrites().catch(() => false);
   let failedTitles: string[] = [];
   // The window stays editable while the backups are written, so go again if
   // anything changed meanwhile. Bounded: closing must not wait forever on

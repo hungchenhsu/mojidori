@@ -34,6 +34,8 @@ Semantic Versioning compatibility guarantees.
 
 - Saving Chinese and Japanese text in legacy encodings (Big5, GBK, gb18030,
   Shift_JIS, EUC-JP) is 16 to 45 times faster.
+- Opening, saving, and converting files no longer freezes the window while
+  the disk is busy, and large UTF-8 files open faster.
 
 ### Accessibility
 

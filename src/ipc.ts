@@ -640,6 +640,12 @@ export function quitAnswered(): Promise<void> {
   return invoke("quit_answered");
 }
 
+/** Resolves once no save, conversion, or other write is running in the
+ *  core; false if that took too long. */
+export function waitForWrites(): Promise<boolean> {
+  return invoke<boolean>("wait_for_writes");
+}
+
 export function saveBackup(name: string, content: string): Promise<void> {
   return invoke<void>("save_backup", { name, content });
 }

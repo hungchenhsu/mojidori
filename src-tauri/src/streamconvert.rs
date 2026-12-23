@@ -330,6 +330,7 @@ pub fn stream_convert_file(
     target_with_bom: bool,
     allow_lossy: bool,
 ) -> Result<StreamConvertReport, String> {
+    let _writing = crate::pending_writes::begin();
     let source_enc = Encoding::for_label(source_encoding.as_bytes())
         .ok_or_else(|| format!("Unknown encoding label: {source_encoding}"))?;
     let target_enc = Encoding::for_label(target_encoding.as_bytes())

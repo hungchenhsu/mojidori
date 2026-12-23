@@ -86,6 +86,7 @@ pub fn load_backup<R: Runtime>(app: AppHandle<R>, name: String) -> Option<String
 
 #[tauri::command(async)]
 pub fn delete_backup<R: Runtime>(app: AppHandle<R>, name: String) {
+    let _writing = crate::pending_writes::begin();
     if let Ok(dir) = backups_dir(&app) {
         remove_backup(&dir, &name);
     }
