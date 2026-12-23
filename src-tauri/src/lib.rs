@@ -6,6 +6,8 @@ mod chunk;
 mod comparepreview;
 mod docinfo;
 mod encoding;
+mod filemeta;
+mod folderwalk;
 mod fsguard;
 // Fuzz-only content (PRNG, representable-text generators, and the fuzz
 // tests themselves) -- nothing in this module is used outside `cargo
@@ -17,6 +19,7 @@ mod fuzz_roundtrip;
 #[cfg(test)]
 mod fuzz_paging;
 mod hexdump;
+mod leftovers;
 mod linebreak;
 mod lineindex;
 mod menu;
@@ -24,6 +27,7 @@ mod migrate;
 mod mojibake;
 mod normalize;
 mod openfile_probe;
+mod pending_writes;
 mod prefs;
 mod quit;
 mod recent;
@@ -326,7 +330,7 @@ pub struct SaveResult {
 /// stale, but the read itself stays bounded by `take` regardless of what
 /// the file has become by the time it runs — an accepted race, not a
 /// correctness guarantee for a file mutated mid-open.
-#[tauri::command]
+#[tauri::command(async)]
 fn open_document(
     path: String,
     encoding: Option<String>,
@@ -597,7 +601,7 @@ pub(crate) fn build_detection_explanation(
 /// path-based `std::fs::metadata` call before the open — the same
 /// single-open discipline `document_info_snapshot` (`docinfo.rs`, issue
 /// #254) generalizes to all three Document Info sections at once.
-#[tauri::command]
+#[tauri::command(async)]
 fn explain_detection(
     path: String,
     extension_encoding: Option<String>,
@@ -635,9 +639,24 @@ fn tmp_candidate_path(dir: &std::path::Path, file_name: &str) -> std::path::Path
         .unwrap_or(0);
     let counter = TMP_NAME_COUNTER.fetch_add(1, Ordering::Relaxed);
     dir.join(format!(
-        ".{file_name}.mojidori-tmp-{}-{nanos}-{counter}",
+        ".{}{}{}-{nanos}-{counter}",
+        shorten(file_name, TMP_NAME_DOCUMENT_BYTES),
+        leftovers::MARKER,
         std::process::id()
     ))
+}
+
+/// How much of the document's name goes into the temporary name. File names
+/// end at 255 bytes on most systems, and the rest needs up to 60.
+const TMP_NAME_DOCUMENT_BYTES: usize = 180;
+
+/// The start of `name`, at most `max` bytes and never part of a character.
+fn shorten(name: &str, max: usize) -> &str {
+    let mut end = max.min(name.len());
+    while !name.is_char_boundary(end) {
+        end -= 1;
+    }
+    &name[..end]
 }
 
 /// Open `path` for writing only if it does not already exist:
@@ -932,7 +951,8 @@ fn resolve_symlink_target(path: &std::path::Path) -> std::io::Result<std::path::
 /// including issue #321's ancestor-directory canonicalization, not just
 /// the final component), and split the result into the directory and file
 /// name a same-filesystem temp file for it needs
-/// (`create_tmp_for_target`'s own parameters).
+/// (`create_tmp_for_target`'s own parameters). Fails if the target is
+/// read-only (see `filemeta::ensure_writable`).
 ///
 /// Shared by every guarded, user-document write path in this codebase —
 /// `save_document` here, `batch.rs::commit_conversion`, and
@@ -975,6 +995,7 @@ pub(crate) fn resolve_write_destination(
     path: &std::path::Path,
 ) -> std::io::Result<(std::path::PathBuf, std::path::PathBuf, String)> {
     let write_target = resolve_symlink_target(path)?;
+    filemeta::ensure_writable(&write_target)?;
     let dir = write_target
         .parent()
         .unwrap_or_else(|| std::path::Path::new("."))
@@ -1098,13 +1119,17 @@ pub(crate) fn finish_atomic_commit(
     let result = (|| {
         // Issue #323 (PR #328 second review round): fresh read, not a
         // stale snapshot from when the temp file was created.
-        match std::fs::metadata(target) {
-            Ok(meta) => tmp.set_permissions(meta.permissions())?,
+        let access_list = match std::fs::metadata(target) {
+            Ok(meta) => {
+                tmp.set_permissions(meta.permissions())?;
+                Some(filemeta::carry_over(target, &tmp))
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 // Brand new file: no prior permission model to restore.
+                None
             }
             Err(e) => return Err(e),
-        }
+        };
         tmp.sync_all()?;
         drop(tmp);
         // Issue #324 (PR #328 third review round): stat *after* closing,
@@ -1116,6 +1141,12 @@ pub(crate) fn finish_atomic_commit(
         // content is committed -- a parent-directory sync failure below is
         // a durability-confirmation gap, not a write failure.
         std::fs::rename(&tmp_path, target)?;
+        if let Some(access_list) = access_list {
+            access_list.apply();
+        }
+        if let Some(dir) = target.parent() {
+            leftovers::sweep_once(dir);
+        }
         let durability_warning = target
             .parent()
             .and_then(|parent| sync_parent_dir(parent).err())
@@ -1183,6 +1214,7 @@ pub(crate) fn finish_atomic_commit(
 pub(crate) fn atomic_write(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<CommitOutcome> {
     use std::io::Write;
 
+    let _writing = pending_writes::begin();
     let dir = path.parent().unwrap_or_else(|| std::path::Path::new("."));
     let file_name = path
         .file_name()
@@ -1246,7 +1278,7 @@ pub(crate) fn atomic_write(path: &std::path::Path, bytes: &[u8]) -> std::io::Res
 // command in this file, whose shape is dictated by the frontend's IPC call
 // (src/ipc.ts `saveDocument`), not by ordinary Rust API ergonomics.
 #[allow(clippy::too_many_arguments)]
-#[tauri::command]
+#[tauri::command(async)]
 fn save_document(
     path: String,
     content: String,
@@ -1257,6 +1289,9 @@ fn save_document(
     expected_fingerprint: Option<Fingerprint>,
     force: bool,
 ) -> Result<SaveResult, String> {
+    // From the start, not only while `atomic_write` runs: encoding a large
+    // document takes time too.
+    let _writing = pending_writes::begin();
     let text = encoding::apply_line_ending(&content, &line_ending);
     let (bytes, unmappable) = encoding::encode(&text, &encoding, with_bom)?;
     if unmappable && !allow_lossy {
@@ -1538,6 +1573,14 @@ pub fn run() {
             }
             let _ = app.emit("mojidori://menu", event.id().0.as_str());
         })
+        // Commands that touch the disk or walk a whole document are
+        // `command(async)`: a plain one runs on the main thread, where a slow
+        // disk or a large file freezes the window. The frontend orders calls
+        // that depend on each other by awaiting them. `watch_file` and
+        // `unwatch_file` stay plain, because nobody awaits them and their
+        // order matters. Commands that write hold a `pending_writes` guard,
+        // so quitting waits for them. They block one of the runtime's worker
+        // threads (one per core) while they run.
         .invoke_handler(tauri::generate_handler![
             open_document,
             explain_detection,
@@ -1547,6 +1590,7 @@ pub fn run() {
             docinfo::line_ending_distribution,
             docinfo::document_info_snapshot,
             save_document,
+            filemeta::save_obstacle,
             bytedrift::check_byte_drift,
             session::load_session,
             session::save_session,
@@ -1554,6 +1598,7 @@ pub fn run() {
             prefs::save_preferences,
             menu::sync_theme_menu,
             quit::quit_answered,
+            pending_writes::wait_for_writes,
             menu::sync_read_only_menu,
             menu::sync_reopen_closed_tab_menu,
             menu::sync_clear_recent_menu,
@@ -1571,6 +1616,7 @@ pub fn run() {
             recent::add_recent_file,
             recent::clear_recent_files,
             search::search_in_folder,
+            search::cancel_search,
             replaceinfiles::scan_replace_in_folder,
             replaceinfiles::execute_replace_in_folder,
             backup::save_backup,
@@ -1619,6 +1665,9 @@ pub fn run() {
                     _app.state::<PendingFiles>().0.lock().unwrap().extend(paths);
                     let _ = _app.emit("mojidori://open-files", ());
                 }
+            }
+            if let tauri::RunEvent::Exit = _event {
+                pending_writes::finish_before_exit();
             }
             // Best-effort cleanup of this run's single-instance socket, if
             // this process was ever the primary (a no-op otherwise) — the
@@ -2892,6 +2941,19 @@ mod tests {
         );
 
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_name_close_to_the_length_limit_can_be_saved() {
+        // 83 three-byte characters and ".txt": 253 of 255 bytes.
+        let path = crate::testutil::temp_path("long-name");
+        std::fs::create_dir_all(&path).unwrap();
+        let file = path.join(format!("{}.txt", "\u{6587}".repeat(83)));
+        atomic_write(&file, b"one").unwrap();
+        atomic_write(&file, b"two").unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"two");
+        assert_eq!(std::fs::read_dir(&path).unwrap().count(), 1);
+        let _ = std::fs::remove_dir_all(&path);
     }
 
     /// Regression test for issue #305's second follow-up review:

@@ -88,7 +88,8 @@ folder, in one pass, with a review step before anything is written.
   target encoding, target line ending, or both. Scanning is a dry run —
   every file is classified (convertible, already at target, would lose
   characters, undecodable, or too large) before you commit, and
-  convertible files can be deselected individually. Writes one atomic
+  convertible files can be deselected individually. A file that changed
+  after the scan is listed instead of converted. Writes one atomic
   file at a time; an open tab is untouched and picks up the change
   afterward.
 - **Limits:** files over the large-file threshold (10 MB) are reported
@@ -168,6 +169,8 @@ the status bar's line-ending segment is the quick way to change it.
   failure shows its own inline error instead of blanking the dialog; the
   snapshot is taken once, on open, with no live refresh. The status-bar
   picker instead just sets the ending for the document's *next* save.
+  Saving a file that mixes line endings asks which one to use, because a
+  save makes them all the same.
 - **Limits:** an untitled tab gets a reduced panel (no size/modified/
   detection evidence). Line-ending counts aren't available for UTF-16.
   Text stats are omitted for a large-file preview, and the line-ending

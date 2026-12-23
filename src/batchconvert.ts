@@ -35,6 +35,7 @@ import {
   executeBatchConversion,
   scanBatchConversion,
   type BatchConvertResult,
+  type BatchConvertTarget,
   type BatchEntry,
   type BatchScanError,
 } from "./ipc";
@@ -139,26 +140,24 @@ export function countByStatus(entries: BatchEntry[]): BatchCounts {
   return counts;
 }
 
-/** Pure helper: paths eligible for conversion, in report order. */
-export function convertiblePaths(entries: BatchEntry[]): string[] {
-  return entries.filter((e) => e.status === "convertible").map((e) => e.path);
-}
-
 /**
- * Pure helper: convertible paths still selected for conversion, in report
- * order — every path from `convertiblePaths(entries)` except those the
- * user has excluded via the report's per-row checkbox. `unchecked` holds
+ * Pure helper: convertible files still selected for conversion, in report
+ * order, each with the fingerprint it was scanned with — every convertible
+ * entry except those the user has excluded via the report's per-row
+ * checkbox. `unchecked` holds
  * exactly those excluded paths; an empty set (the default after every
  * fresh report) means everything convertible stays selected, matching
  * the pre-checkbox behavior. Paths in `unchecked` that don't belong to a
  * convertible entry (stale, or never eligible in the first place) are
  * silently ignored rather than affecting the result.
  */
-export function selectedConvertiblePaths(
+export function selectedConvertTargets(
   entries: BatchEntry[],
   unchecked: ReadonlySet<string>,
-): string[] {
-  return convertiblePaths(entries).filter((path) => !unchecked.has(path));
+): BatchConvertTarget[] {
+  return entries
+    .filter((e) => e.status === "convertible" && !unchecked.has(e.path))
+    .map((e) => ({ path: e.path, expectedFingerprint: e.fingerprint }));
 }
 
 function statusLabel(status: string): string {
@@ -349,7 +348,7 @@ export function showBatchConvert(): void {
   // the per-row checkbox (issue #79: a near-miss encoding guess should be
   // excludable without discarding the rest of the batch). Empty means
   // "everything convertible stays selected" — the state after every fresh
-  // report — see selectedConvertiblePaths.
+  // report — see selectedConvertTargets.
   let uncheckedPaths = new Set<string>();
   // The exact parameters `lastEntries` was scanned with (issue #95). Set
   // together with `lastEntries` in `renderReport`, cleared together with
@@ -414,7 +413,7 @@ export function showBatchConvert(): void {
   // selection (lastEntries minus uncheckedPaths). Called after every
   // fresh report render and every per-row checkbox toggle.
   const updateConvertButton = (): void => {
-    const count = selectedConvertiblePaths(lastEntries, uncheckedPaths).length;
+    const count = selectedConvertTargets(lastEntries, uncheckedPaths).length;
     convertButton.textContent = t("batchConvert.convertButton", count);
     convertButton.disabled = count === 0;
   };
@@ -573,7 +572,9 @@ export function showBatchConvert(): void {
       pathEl.title = result.path;
       const messageEl = document.createElement("span");
       messageEl.className = "batchconvert-row-detected";
-      messageEl.textContent = result.message;
+      messageEl.textContent = result.changedSinceScan
+        ? t("batchConvert.changedSinceScan")
+        : result.message;
       row.appendChild(checkboxEl);
       row.appendChild(pathEl);
       row.appendChild(messageEl);
@@ -642,12 +643,12 @@ export function showBatchConvert(): void {
 
   const runConvert = async (): Promise<void> => {
     if (busy) return;
-    const paths = selectedConvertiblePaths(lastEntries, uncheckedPaths);
+    const targets = selectedConvertTargets(lastEntries, uncheckedPaths);
     // lastScanParams is null only when lastEntries is also empty (they're
     // always set/cleared together — see renderReport/invalidateScan/
-    // renderResults), so paths.length > 0 implies it's non-null; the
+    // renderResults), so targets.length > 0 implies it's non-null; the
     // explicit check is defense in depth and satisfies the type checker.
-    if (paths.length === 0 || lastScanParams === null) return;
+    if (targets.length === 0 || lastScanParams === null) return;
     const params = lastScanParams;
     // Busy starts here, before the confirm dialog even opens (#95
     // adversarial-review finding): otherwise the await below is a window
@@ -664,8 +665,8 @@ export function showBatchConvert(): void {
     // to warn at the actual moment of a destructive action.
     const confirmMessage =
       lastScanErrorCount > 0
-        ? t("batchConvert.confirmMessageIncomplete", paths.length, lastScanErrorCount)
-        : t("batchConvert.confirmMessage", paths.length);
+        ? t("batchConvert.confirmMessageIncomplete", targets.length, lastScanErrorCount)
+        : t("batchConvert.confirmMessage", targets.length);
     const proceed = await confirmDialog(confirmMessage, {
       title: t("batchConvert.title"),
       kind: "warning",
@@ -683,7 +684,7 @@ export function showBatchConvert(): void {
       // that produced `lastEntries` ran. Convert must only ever act on
       // the target the user actually reviewed.
       const results = await executeBatchConversion(
-        paths,
+        targets,
         params.targetEncoding,
         params.targetWithBom,
         params.lineEnding,

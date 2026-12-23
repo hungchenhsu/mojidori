@@ -561,7 +561,7 @@ fn try_repair(
 /// over the full text. Returns at most `MAX_CANDIDATES` candidates, ranked
 /// by `replacement_count` descending, then by post-repair CJK ratio
 /// descending.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn detect_mojibake(content: String) -> Vec<RepairCandidate> {
     let sample = char_boundary_prefix(&content, SAMPLE_BYTES);
     let sample_was_cut = sample.len() < content.len();
@@ -612,7 +612,7 @@ pub fn detect_mojibake(content: String) -> Vec<RepairCandidate> {
 /// that gap. Never writes to disk -- the caller decides what to do with
 /// the returned text (ARCHITECTURE.md: the frontend owns in-memory text,
 /// the user decides when to save).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn apply_mojibake_repair(
     content: String,
     intermediate: String,

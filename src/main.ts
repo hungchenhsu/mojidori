@@ -66,7 +66,10 @@ import {
   type OpenedDocument,
   type PaletteCommand,
   quitAnswered,
+  waitForWrites,
+  lineEndingDistribution,
   resumeFingerprint,
+  saveObstacle,
   type SessionData,
   type SessionFile,
 } from "./ipc";
@@ -101,6 +104,7 @@ import {
   losesUndecodedBytes,
   storedBaseline,
 } from "./restoredbaseline";
+import { commonLineEnding, showMixedLineEndingChoice } from "./mixedeol";
 import { showStaleFileConfirm } from "./stalefile";
 import { showDetectionCard } from "./detectcard";
 import { showDocumentInfo } from "./docinfo";
@@ -194,6 +198,7 @@ import {
   type Doc,
   type SpeculativeEncoding,
 } from "./tabs";
+import { within } from "./within";
 
 const defaultLineEnding = navigator.userAgent.includes("Windows")
   ? "CRLF"
@@ -2394,6 +2399,26 @@ async function runSaveFlow(doc: Doc, saveAs: boolean): Promise<SaveFlowResult> {
   let observedStale = false;
   try {
     // Before anything below edits the buffer, so cancelling changes nothing.
+    // If the question can't be answered, the save itself reports why.
+    const obstacle = await saveObstacle(path).catch(() => null);
+    if (obstacle === "readOnly") {
+      await messageDialog(t("dialog.readOnlySaveMessage", basename(path)), {
+        title: t("dialog.saveFailedTitle"),
+        kind: "warning",
+      });
+      return { written: false, stale: false };
+    }
+    if (obstacle === "hardLink") {
+      const proceed = await confirmDialog(
+        t("dialog.hardLinkSaveMessage", basename(path)),
+        {
+          title: t("dialog.hardLinkSaveTitle"),
+          kind: "warning",
+          okLabel: t("dialog.hardLinkSaveConfirm"),
+        },
+      );
+      if (!proceed) return { written: false, stale: false };
+    }
     if (losesUndecodedBytes({ malformed: doc.malformed, oldPath, path })) {
       const proceed = await confirmDialog(
         t("dialog.malformedSaveMessage", doc.title),
@@ -2404,6 +2429,31 @@ async function runSaveFlow(doc: Doc, saveAs: boolean): Promise<SaveFlowResult> {
         },
       );
       if (!proceed) return { written: false, stale: false };
+    }
+    if (doc.lineEnding === "Mixed") {
+      // Only a hint, and the unsaved text may differ from the file.
+      const common =
+        oldPath === null
+          ? null
+          : await lineEndingDistribution(
+              oldPath,
+              // While saving with another encoding, the file still has this one.
+              doc.speculativeEncoding?.encoding ?? doc.encoding,
+            )
+              .then(commonLineEnding)
+              .catch(() => null);
+      const choice = await showMixedLineEndingChoice(doc.title, common);
+      if (choice === null) return { written: false, stale: false };
+      // Like setLineEnding: still an unsaved change if the save stops later.
+      doc.lineEnding = choice;
+      doc.revision = nextRevision++;
+      doc.dirty = true;
+      tabs.render();
+      if (tabs.activeId === doc.id) {
+        updateWindowTitle();
+        backupFlush.schedule();
+        updateStatusBar(doc);
+      }
     }
     // ROADMAP.md v0.7 Track C "trim trailing whitespace on save"
     // (adversarial-review addition) [danger]: applied as a real editor edit
@@ -2599,8 +2649,6 @@ async function runSaveFlow(doc: Doc, saveAs: boolean): Promise<SaveFlowResult> {
     // dialog; the next explicit Save naturally writes the newer content.
     if (completion.clearDirty) doc.dirty = false;
     if (completion.dropBackup) backups.drop(doc);
-    // Mixed line endings are written out as LF by the core.
-    if (doc.lineEnding === "Mixed") doc.lineEnding = "LF";
     // Issue #328 (third review round): unconditional on the guards above,
     // same as the fingerprint/dirty updates -- the write itself already
     // landed (`result.written` gated everything above this point), so this
@@ -4224,7 +4272,9 @@ void listen<string>("mojidori://menu", (event) => dispatchMenuCommand(event.payl
  *  of `flushForUpdateRestart` purely so that function's bounded-retry loop
  *  can call it more than once without duplicating the loop body. */
 async function runUpdateFlushPass(): Promise<boolean> {
-  let ok = true;
+  // The Windows installer ends this process without any further notice.
+  // After a timeout, still back up what can be backed up.
+  let ok = await waitForWrites().catch(() => false);
   for (const doc of tabs.docs) {
     if (!doc.dirty || doc.truncated) continue;
     const content = doc.id === tabs.activeId ? editor.content() : contentOf(doc.buffer);
@@ -4309,16 +4359,24 @@ const updaterDeps: UpdaterDeps = {
 // closing would silently break that promise, so the window stays open
 // and the user chooses: fix the problem, or discard knowingly (#63).
 let closing = false;
-let askingAboutClose = false;
+/** Longest wait for one backup. A write to a dead volume may never return,
+ *  and then the user has to be asked instead. */
+const BACKUP_TIMEOUT_MS = 30_000;
+/** Something hit its limit. Stuck writes can occupy every worker thread of
+ *  the core, and then neither the question nor closing the window works. */
+let diskHangs = false;
 void getCurrentWindow().onCloseRequested(async (event) => {
   // Still restoring: nothing here is newer than what is on disk, and the
   // tab list isn't complete enough to write back.
   if (!startupGate.isOpen) return;
+  // Closing may take longer for a good reason (a running write, the backups,
+  // a question), so a second Quit must not give up on this window and skip
+  // the backups (quit.rs). With a hanging disk, giving up is the way out.
+  if (!diskHangs) void quitAnswered().catch(() => {});
   // Asked again while the first request is still being handled: one flush
   // and one dialog are enough.
   if (closing) {
     event.preventDefault();
-    if (askingAboutClose) void quitAnswered().catch(() => {});
     return;
   }
   closing = true;
@@ -4329,8 +4387,18 @@ void getCurrentWindow().onCloseRequested(async (event) => {
   }
 });
 
+/** The last session write. A failed one doesn't keep the window open. */
+async function writeSessionBeforeClosing(timeout: number): Promise<void> {
+  const written = sessionPersist.persist().then(() => true);
+  const result = await within(written, timeout, null).catch(() => false);
+  if (result === null) diskHangs = true;
+}
+
 async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
+  // A save still running decides whether its document needs a backup.
+  diskHangs = !(await waitForWrites().catch(() => false));
   let failedTitles: string[] = [];
+  let timeout = BACKUP_TIMEOUT_MS;
   // The window stays editable while the backups are written, so go again if
   // anything changed meanwhile. Bounded: closing must not wait forever on
   // someone who keeps typing.
@@ -4342,14 +4410,18 @@ async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
       if (!doc.dirty || doc.truncated) continue;
       const content =
         doc.id === tabs.activeId ? editor.content() : contentOf(doc.buffer);
-      if (!(await backups.flush(doc, content))) failedTitles.push(doc.title);
+      const ok = await within(backups.flush(doc, content), timeout, null);
+      // The others go to the same folder.
+      if (ok === null) {
+        diskHangs = true;
+        timeout = 1000;
+      }
+      if (!ok) failedTitles.push(doc.title);
     }
     if (failedTitles.length > 0 || updateFlushSignature() === before) break;
   }
   if (failedTitles.length > 0) {
     event.preventDefault();
-    askingAboutClose = true;
-    void quitAnswered().catch(() => {});
     // A rejected dialog counts as cancel — staying open is the safe side.
     const discard = await confirmDialog(
       t("dialog.backupFailedMessage", failedTitles),
@@ -4358,11 +4430,7 @@ async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
         kind: "warning",
         okLabel: t("dialog.backupFailedDiscard"),
       },
-    )
-      .catch(() => false)
-      .finally(() => {
-        askingAboutClose = false;
-      });
+    ).catch(() => false);
     if (discard) {
       // Deliberately keep any backup a *previous* flush wrote, and keep
       // the session referencing it: the next launch may resurrect an
@@ -4372,7 +4440,7 @@ async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
       // sessionPersist, not a bare call: this must wait for whatever a
       // just-landed backup flush (see persistSession above) already
       // queued, or this final write could race it (v0.7 Track R).
-      await sessionPersist.persist().catch(() => {});
+      await writeSessionBeforeClosing(timeout);
       // destroy() closes without re-emitting a close request.
       void getCurrentWindow().destroy();
     }
@@ -4380,7 +4448,7 @@ async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
   }
   // Same reasoning as the discard branch above: through sessionPersist so
   // this final write is ordered after anything already queued.
-  await sessionPersist.persist().catch(() => {});
+  await writeSessionBeforeClosing(timeout);
 }
 
 document

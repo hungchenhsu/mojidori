@@ -14,7 +14,7 @@ fn push_recent(mut list: Vec<String>, path: String) -> Vec<String> {
     list
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn load_recent_files<R: Runtime>(app: AppHandle<R>) -> Vec<String> {
     crate::store::read_json(&app, FILE).unwrap_or_default()
 }
@@ -24,7 +24,7 @@ pub fn load_recent_files<R: Runtime>(app: AppHandle<R>) -> Vec<String> {
 /// would hand the frontend a list that evaporates on the next launch
 /// (issue #252), so the error propagates and the frontend keeps its last
 /// disk-confirmed cache instead.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn add_recent_file<R: Runtime>(app: AppHandle<R>, path: String) -> Result<Vec<String>, String> {
     let list: Vec<String> = crate::store::read_json(&app, FILE).unwrap_or_default();
     let list = push_recent(list, path);
@@ -50,7 +50,7 @@ fn cleared_list() -> Vec<String> {
 /// user explicitly asked for that silently didn't reach disk resurrects
 /// the whole list on the next launch (issue #252), which the frontend
 /// must be able to tell the user about.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn clear_recent_files<R: Runtime>(app: AppHandle<R>) -> Result<Vec<String>, String> {
     let list = cleared_list();
     crate::store::write_json(&app, FILE, &list)?;

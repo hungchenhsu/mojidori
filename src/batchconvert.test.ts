@@ -22,16 +22,21 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({
 import {
   batchEncodingChoices,
   batchLineEndingChoices,
-  convertiblePaths,
   countByStatus,
   lineEndingDisplay,
   parseExtensions,
-  selectedConvertiblePaths,
+  selectedConvertTargets,
   showBatchConvert,
 } from "./batchconvert";
 import { encodingChoices } from "./encodings";
 import { t } from "./i18n";
-import type { BatchConvertResult, BatchEntry, BatchScanError, BatchScanReport } from "./ipc";
+import type {
+  BatchConvertResult,
+  BatchConvertTarget,
+  BatchEntry,
+  BatchScanError,
+  BatchScanReport,
+} from "./ipc";
 
 describe("parseExtensions", () => {
   it("splits on commas and trims whitespace", () => {
@@ -67,7 +72,12 @@ function entry(
   detected = "Big5",
   byteDrift = false,
 ): BatchEntry {
-  return { path, detected, status, lineEnding: "LF", byteDrift };
+  return { path, detected, status, lineEnding: "LF", byteDrift, fingerprint: { of: path } };
+}
+
+/** What Convert sends for a file that `entry` reported. */
+function target(path: string): BatchConvertTarget {
+  return { path, expectedFingerprint: { of: path } };
 }
 
 function scanError(path: string, message = "Permission denied (os error 13)"): BatchScanError {
@@ -142,34 +152,26 @@ describe("countByStatus", () => {
   });
 });
 
-describe("convertiblePaths", () => {
-  it("returns only the paths of convertible entries, in report order", () => {
-    const entries = [
-      entry("convertible", "/a.txt"),
-      entry("alreadyTarget", "/b.txt"),
-      entry("convertible", "/c.txt"),
-      entry("lossy", "/d.txt"),
-    ];
-    expect(convertiblePaths(entries)).toEqual(["/a.txt", "/c.txt"]);
+describe("selectedConvertTargets", () => {
+  function selectedPaths(entries: BatchEntry[], unchecked: ReadonlySet<string>): string[] {
+    return selectedConvertTargets(entries, unchecked).map((target) => target.path);
+  }
+
+  it("sends each file's scanned fingerprint back untouched", () => {
+    const fingerprint = { len: 4, modified: { secs: 1, nanos: 2 } };
+    const scanned = { ...entry("convertible", "/a.txt"), fingerprint };
+    expect(selectedConvertTargets([scanned], new Set())).toEqual([
+      { path: "/a.txt", expectedFingerprint: fingerprint },
+    ]);
   });
 
-  it("returns an empty array when nothing is convertible", () => {
-    expect(convertiblePaths([entry("alreadyTarget"), entry("tooLarge")])).toEqual([]);
-  });
-
-  it("returns an empty array for an empty report", () => {
-    expect(convertiblePaths([])).toEqual([]);
-  });
-});
-
-describe("selectedConvertiblePaths", () => {
   it("returns every convertible path when nothing is unchecked (all-checked, matches pre-checkbox behavior)", () => {
     const entries = [
       entry("convertible", "/a.txt"),
       entry("alreadyTarget", "/b.txt"),
       entry("convertible", "/c.txt"),
     ];
-    expect(selectedConvertiblePaths(entries, new Set())).toEqual(["/a.txt", "/c.txt"]);
+    expect(selectedPaths(entries, new Set())).toEqual(["/a.txt", "/c.txt"]);
   });
 
   it("excludes only the unchecked convertible paths, preserving report order (partially checked)", () => {
@@ -178,12 +180,12 @@ describe("selectedConvertiblePaths", () => {
       entry("convertible", "/b.txt"),
       entry("convertible", "/c.txt"),
     ];
-    expect(selectedConvertiblePaths(entries, new Set(["/b.txt"]))).toEqual(["/a.txt", "/c.txt"]);
+    expect(selectedPaths(entries, new Set(["/b.txt"]))).toEqual(["/a.txt", "/c.txt"]);
   });
 
   it("returns an empty array when every convertible path is unchecked (all-unchecked)", () => {
     const entries = [entry("convertible", "/a.txt"), entry("convertible", "/b.txt")];
-    expect(selectedConvertiblePaths(entries, new Set(["/a.txt", "/b.txt"]))).toEqual([]);
+    expect(selectedPaths(entries, new Set(["/a.txt", "/b.txt"]))).toEqual([]);
   });
 
   it("never lets a non-convertible row's path affect the result, even if it appears in unchecked", () => {
@@ -193,28 +195,28 @@ describe("selectedConvertiblePaths", () => {
       entry("lossy", "/c.txt"),
     ];
     // /b.txt and /c.txt were never eligible in the first place — marking
-    // them "unchecked" is a no-op since convertiblePaths() already drops
+    // them "unchecked" is a no-op since only convertible rows are kept
     // them; only a convertible row's checkbox can change the outcome.
-    expect(selectedConvertiblePaths(entries, new Set(["/b.txt", "/c.txt"]))).toEqual(["/a.txt"]);
+    expect(selectedPaths(entries, new Set(["/b.txt", "/c.txt"]))).toEqual(["/a.txt"]);
   });
 
   it("ignores stale paths in unchecked that don't appear in entries at all", () => {
     const entries = [entry("convertible", "/a.txt")];
-    expect(selectedConvertiblePaths(entries, new Set(["/nonexistent.txt"]))).toEqual(["/a.txt"]);
+    expect(selectedPaths(entries, new Set(["/nonexistent.txt"]))).toEqual(["/a.txt"]);
   });
 
   it("returns an empty array for an empty report regardless of unchecked contents", () => {
-    expect(selectedConvertiblePaths([], new Set(["/a.txt"]))).toEqual([]);
+    expect(selectedPaths([], new Set(["/a.txt"]))).toEqual([]);
   });
 
   it("treats a fresh empty Set (the post-reset state after invalidateScan/renderReport) as fully selected again", () => {
     const entries = [entry("convertible", "/a.txt"), entry("convertible", "/b.txt")];
     const staleUnchecked = new Set(["/a.txt"]);
-    expect(selectedConvertiblePaths(entries, staleUnchecked)).toEqual(["/b.txt"]);
+    expect(selectedPaths(entries, staleUnchecked)).toEqual(["/b.txt"]);
     // A rescan replaces the closure's uncheckedPaths with `new Set()`
     // (see invalidateScan/renderReport in batchconvert.ts) rather than
     // carrying the old exclusion forward — simulate that reset here.
-    expect(selectedConvertiblePaths(entries, new Set())).toEqual(["/a.txt", "/b.txt"]);
+    expect(selectedPaths(entries, new Set())).toEqual(["/a.txt", "/b.txt"]);
   });
 });
 
@@ -375,8 +377,8 @@ describe("showBatchConvert — per-row checkbox (DOM)", () => {
 
     confirmDialog.mockResolvedValue(true);
     executeBatchConversion.mockResolvedValue([
-      { path: "/a.txt", ok: true, message: "" },
-      { path: "/c.txt", ok: true, message: "" },
+      { path: "/a.txt", ok: true, message: "", changedSinceScan: false },
+      { path: "/c.txt", ok: true, message: "", changedSinceScan: false },
     ]);
     (panel.querySelector(".batchconvert-convert") as HTMLButtonElement).click();
     await flush();
@@ -386,11 +388,24 @@ describe("showBatchConvert — per-row checkbox (DOM)", () => {
       expect.objectContaining({ title: t("batchConvert.title") }),
     );
     expect(executeBatchConversion).toHaveBeenCalledWith(
-      ["/a.txt", "/c.txt"],
+      [target("/a.txt"), target("/c.txt")],
       expect.anything(),
       expect.anything(),
       expect.anything(),
     );
+  });
+
+  it("lists a file that changed after the scan, in the user's language", async () => {
+    const panel = await openAndScan([entry("convertible", "/a.txt")]);
+    confirmDialog.mockResolvedValue(true);
+    executeBatchConversion.mockResolvedValue([
+      { path: "/a.txt", ok: false, message: "core text", changedSinceScan: true },
+    ]);
+    (panel.querySelector(".batchconvert-convert") as HTMLButtonElement).click();
+    await flush();
+    const row = panel.querySelector(".batchconvert-row-failed") as HTMLElement;
+    expect(row.textContent).toContain(t("batchConvert.changedSinceScan"));
+    expect(row.textContent).not.toContain("core text");
   });
 
   it("invalidating the scan after an exclusion clears checkbox state — the next report starts fully selected", async () => {
@@ -553,13 +568,13 @@ describe("showBatchConvert — stale scan response discarded (issue #95)", () =>
     lineEndingSelect.value = "CRLF";
 
     confirmDialog.mockResolvedValue(true);
-    executeBatchConversion.mockResolvedValue([{ path: "/a.txt", ok: true, message: "" }]);
+    executeBatchConversion.mockResolvedValue([{ path: "/a.txt", ok: true, message: "", changedSinceScan: false }]);
     convertButton.click();
     await flush();
 
     const scannedChoice = batchEncodingChoices()[0];
     expect(executeBatchConversion).toHaveBeenCalledWith(
-      ["/a.txt"],
+      [target("/a.txt")],
       scannedChoice.value,
       scannedChoice.withBom,
       "keep",
@@ -625,7 +640,7 @@ describe("showBatchConvert — busy guard blocks close (issue #97)", () => {
     dispatchEscape();
     expect(overlayEl()).not.toBeNull();
 
-    exec.resolve([{ path: "/a.txt", ok: true, message: "" }]);
+    exec.resolve([{ path: "/a.txt", ok: true, message: "", changedSinceScan: false }]);
     await flush();
 
     // The write finished (renderResults ran, busy cleared) — closing
@@ -786,7 +801,7 @@ describe("showBatchConvert — incomplete-scan warning (issue #116)", () => {
       [scanError("/locked")],
     );
     confirmDialog.mockResolvedValue(true);
-    executeBatchConversion.mockResolvedValue([{ path: "/a.txt", ok: true, message: "" }]);
+    executeBatchConversion.mockResolvedValue([{ path: "/a.txt", ok: true, message: "", changedSinceScan: false }]);
     (panel.querySelector(".batchconvert-convert") as HTMLButtonElement).click();
     await flush();
     expect(scanErrorsContainer(panel).hidden).toBe(true);
@@ -795,7 +810,7 @@ describe("showBatchConvert — incomplete-scan warning (issue #116)", () => {
   it("Convert's confirm dialog uses the plain message when the scan was exhaustive", async () => {
     const panel = await openAndScan([entry("convertible", "/a.txt")]);
     confirmDialog.mockResolvedValue(true);
-    executeBatchConversion.mockResolvedValue([{ path: "/a.txt", ok: true, message: "" }]);
+    executeBatchConversion.mockResolvedValue([{ path: "/a.txt", ok: true, message: "", changedSinceScan: false }]);
     (panel.querySelector(".batchconvert-convert") as HTMLButtonElement).click();
     await flush();
     expect(confirmDialog).toHaveBeenCalledWith(
@@ -811,8 +826,8 @@ describe("showBatchConvert — incomplete-scan warning (issue #116)", () => {
     );
     confirmDialog.mockResolvedValue(true);
     executeBatchConversion.mockResolvedValue([
-      { path: "/a.txt", ok: true, message: "" },
-      { path: "/b.txt", ok: true, message: "" },
+      { path: "/a.txt", ok: true, message: "", changedSinceScan: false },
+      { path: "/b.txt", ok: true, message: "", changedSinceScan: false },
     ]);
     (panel.querySelector(".batchconvert-convert") as HTMLButtonElement).click();
     await flush();

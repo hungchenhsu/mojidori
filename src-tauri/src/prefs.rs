@@ -141,12 +141,12 @@ pub fn extension_encoding_for(
         .map(|(_, encoding)| encoding.clone())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn load_preferences<R: Runtime>(app: AppHandle<R>) -> Preferences {
     current(&app)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_preferences<R: Runtime>(
     app: AppHandle<R>,
     preferences: Preferences,

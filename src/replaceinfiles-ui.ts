@@ -129,7 +129,7 @@ export function previewTotals(entries: ReplaceScanEntry[]): PreviewTotals {
 
 /** Entries still selected for execute — every non-skipped entry except
  *  those in `uncheckedPaths`. Mirrors batchconvert.ts's
- *  `selectedConvertiblePaths`: a skipped entry is never selectable
+ *  `selectedConvertTargets`: a skipped entry is never selectable
  *  regardless of `uncheckedPaths`' contents (it was never checkable in the
  *  first place), and a stale path in `uncheckedPaths` that doesn't match
  *  any entry is silently ignored. Not exported — `selectionTotals` and

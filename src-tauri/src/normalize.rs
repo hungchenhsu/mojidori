@@ -199,9 +199,11 @@ impl UnmappableScanner {
     /// that exact character.
     pub(crate) fn feed(&mut self, text: &str) {
         let mut buf = [0u8; 4];
+        let ascii_compatible = self.encoding.is_ascii_compatible();
         for ch in text.chars() {
-            let s: &str = ch.encode_utf8(&mut buf);
-            let (_, _, had_unmappable) = self.encoding.encode(s);
+            // ISO-2022-JP isn't ASCII-compatible, and can't encode ESC.
+            let had_unmappable = !(ascii_compatible && ch.is_ascii())
+                && self.encoding.encode(ch.encode_utf8(&mut buf)).2;
             if had_unmappable {
                 self.unmappable_count += 1;
                 if !self.hits.iter().any(|hit| hit.ch == ch) {
@@ -309,7 +311,7 @@ pub fn check_representability(text: &str, label: &str) -> Result<Representabilit
 /// candidate text across the boundary, same cost class as `save_document`'s
 /// existing `content` parameter -- see that command's doc comment; this
 /// command is read-only and touches no disk.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn check_representable(
     text: String,
     encoding: String,
