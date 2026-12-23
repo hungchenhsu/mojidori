@@ -37,6 +37,9 @@ Semantic Versioning compatibility guarantees.
 
 ### Accessibility
 
+- Search matches show their text in the normal text color, and the line with
+  the cursor has a fainter tint, so comments and other colored text stay
+  readable. Two syntax colors in the Paper theme are slightly darker.
 - Every dialog is a labelled modal with a Tab focus trap, initial focus
   inside it, and focus restored when it closes — including dialogs opened
   from the Command Palette or a status-bar popup (#378, #382).

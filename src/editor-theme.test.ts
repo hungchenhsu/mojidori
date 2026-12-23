@@ -60,12 +60,9 @@ import { editorBaseThemeSpec } from "./editor-theme";
 describe("editorBaseThemeSpec search-match rules (issue #329)", () => {
   const plainMatch = editorBaseThemeSpec[".cm-searchMatch"];
   const selectedMatch = editorBaseThemeSpec[".cm-searchMatch.cm-searchMatch-selected"];
-  const selectedMatchAndDescendants =
-    editorBaseThemeSpec[
-      ".cm-searchMatch.cm-searchMatch-selected, .cm-searchMatch.cm-searchMatch-selected *"
-    ];
+  const everyMatchAndDescendants = editorBaseThemeSpec[".cm-searchMatch, .cm-searchMatch *"];
 
-  it("leaves the plain (non-selected) match untouched — out of scope for #329", () => {
+  it("keeps the tint and outline of the plain (non-selected) match", () => {
     expect(plainMatch.backgroundColor).toBe("var(--accent-soft)");
     expect(plainMatch.outline).toBe("1px solid var(--accent)");
   });
@@ -86,22 +83,9 @@ describe("editorBaseThemeSpec search-match rules (issue #329)", () => {
     expect(selectedMatch.outline).not.toBe(plainMatch.outline);
   });
 
-  it("forces the plain document foreground color, !important, on the match and any nested descendant", () => {
-    // Guards against reverting to no forced foreground at all (fix attempt
-    // 3 above) and against forcing a color not actually verified to
-    // contrast against `--bg-selection` (e.g. `--accent-fg`, which this
-    // fix deliberately rejected — see the file-level comment).
-    expect(selectedMatchAndDescendants.color).toBe("var(--fg) !important");
-  });
-
-  it("the forced-color rule's selector reaches nested descendants, not just the match element itself", () => {
-    // This is what makes the previous test's guarantee hold regardless of
-    // how @codemirror/language and @codemirror/search happen to nest or
-    // flatten a partially-overlapping syntax-highlight decoration inside a
-    // selected match.
-    expect(
-      ".cm-searchMatch.cm-searchMatch-selected, .cm-searchMatch.cm-searchMatch-selected *" in
-        editorBaseThemeSpec,
-    ).toBe(true);
+  it("forces the plain text color on every match and anything nested in it (#329, #389)", () => {
+    // Not `--accent-fg`, which is too pale on both backgrounds. The `*` in
+    // the selector reaches syntax decorations inside a match.
+    expect(everyMatchAndDescendants.color).toBe("var(--fg) !important");
   });
 });

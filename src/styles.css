@@ -33,6 +33,8 @@
   --accent: #5757d1;
   --accent-fg: #ffffff;
   --accent-soft: rgba(87, 87, 209, 0.14);
+  /* Fainter than --accent-soft, so every syntax color stays readable on it. */
+  --bg-active-line: rgba(87, 87, 209, 0.04);
   /* Text-selection highlight only (see src/editor-theme.ts .cm-selectionBackground).
      Deliberately a separate, higher-contrast token from --accent-soft: the
      active-line tint needs to stay subtle, but a selection has to read as
@@ -2368,6 +2370,7 @@ select:focus-visible {
     --accent: #8c8cf0;
     --accent-fg: #1e1f24;
     --accent-soft: rgba(140, 140, 240, 0.16);
+    --bg-active-line: rgba(140, 140, 240, 0.08);
     --bg-selection: rgba(140, 140, 240, 0.38);
     --warning: #ffb454;
     --warning-soft: rgba(255, 180, 84, 0.16);
@@ -2401,6 +2404,7 @@ html[data-theme="light"],
   --accent: #5757d1;
   --accent-fg: #ffffff;
   --accent-soft: rgba(87, 87, 209, 0.14);
+  --bg-active-line: rgba(87, 87, 209, 0.04);
   --bg-selection: rgba(87, 87, 209, 0.32);
   --warning: #9b4c00;
   --warning-soft: rgba(179, 89, 0, 0.14);
@@ -2432,6 +2436,7 @@ html[data-theme="dark"],
   --accent: #8c8cf0;
   --accent-fg: #1e1f24;
   --accent-soft: rgba(140, 140, 240, 0.16);
+  --bg-active-line: rgba(140, 140, 240, 0.08);
   --bg-selection: rgba(140, 140, 240, 0.38);
   --warning: #ffb454;
   --warning-soft: rgba(255, 180, 84, 0.16);
@@ -2473,6 +2478,7 @@ html[data-theme="paper"],
   --accent: #3e6a59;
   --accent-fg: #ffffff;
   --accent-soft: rgba(62, 106, 89, 0.14);
+  --bg-active-line: rgba(62, 106, 89, 0.04);
   --bg-selection: rgba(62, 106, 89, 0.32);
   --warning: #924800;
   --warning-soft: rgba(179, 89, 0, 0.14);
@@ -2481,8 +2487,8 @@ html[data-theme="paper"],
   --shadow-1: 0 4px 16px rgba(0, 0, 0, 0.16);
   --shadow-2: 0 8px 32px rgba(0, 0, 0, 0.28);
 
-  --syn-string: #567b3e;
-  --syn-number: #a05e1f;
+  --syn-string: #50733a;
+  --syn-number: #9a5a1e;
   --syn-function: #3e6b8a;
   --syn-type: #96522e;
 
@@ -2510,6 +2516,7 @@ html[data-theme="dusk"],
   --accent: #9ba3f5;
   --accent-fg: #232634;
   --accent-soft: rgba(155, 163, 245, 0.16);
+  --bg-active-line: rgba(155, 163, 245, 0.08);
   --bg-selection: rgba(155, 163, 245, 0.38);
   --warning: #f5b461;
   --warning-soft: rgba(245, 180, 97, 0.16);
