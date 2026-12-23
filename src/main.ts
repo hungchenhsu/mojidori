@@ -4401,6 +4401,8 @@ async function writeSessionBeforeClosing(timeout: number): Promise<void> {
 async function handleCloseRequest(event: CloseRequestedEvent): Promise<boolean> {
   // A save still running decides whether its document needs a backup.
   diskHangs = !(await waitForWrites().catch(() => false));
+  // It may have recovered since an earlier request, which wasn't answered.
+  if (!diskHangs) void quitAnswered().catch(() => {});
   let failedTitles: string[] = [];
   let timeout = BACKUP_TIMEOUT_MS;
   // The window stays editable while the backups are written, so go again if
@@ -4426,6 +4428,8 @@ async function handleCloseRequest(event: CloseRequestedEvent): Promise<boolean> 
   }
   if (failedTitles.length > 0) {
     event.preventDefault();
+    // Whatever the disk does, the question must not be cut short.
+    void quitAnswered().catch(() => {});
     // A rejected dialog counts as cancel — staying open is the safe side.
     const discard = await confirmDialog(
       t("dialog.backupFailedMessage", failedTitles),
