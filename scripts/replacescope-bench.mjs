@@ -23,6 +23,10 @@ const cases = [
   ["Latin", "Café déjà vu naïve e\u0301 ﬁ.\n", "missing needle"],
   ["CJK", "這是一段測試中文與日本語のテスト。\n", "missing needle"],
   ["CJK diverse", Array.from({ length: 1024 }, (_, i) => String.fromCharCode(0x4e00 + i)).join(""), "missing needle"],
+  ["Kana", "ひらがなとカタカナのがぎぐげごパピプペポ。\n", "missing needle"],
+  ["Hangul", "한국어 텍스트를 검색하는 시험입니다.\n", "missing needle"],
+  ["Cyrillic", "Съешь же ещё этих мягких французских булок.\n", "missing needle"],
+  ["Emoji", "🚀✅🎉👩‍💻𠀀𠮷 ok\n", "missing needle"],
   ["ASCII matches", "Record status=OK. ", "OK"],
 ];
 

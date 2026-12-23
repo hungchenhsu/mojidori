@@ -418,28 +418,20 @@ function isWordBoundaryOk(text: string, from: number, to: number): boolean {
  * unconditionally, the same reasoning `buildRegExp` applies to the `u` flag.
  */
 function nfkdNormalizerFor(caseSensitive: boolean): (text: string) => string {
-  // Each document code point passes through this function. ASCII has an
-  // identity NFKD mapping, and only A–Z change under lowercase, so avoid
-  // calling the Unicode normalizer for these single-code-unit inputs.
-  // The BMP CJK Unified Ideographs block (U+4E00..U+9FFF) also has
-  // identity NFKD and lowercase mappings, exhaustively checked in tests.
-  // Do not extend this to compatibility ideographs (e.g. U+F900), which
-  // do decompose. Multi-unit queries and all other characters retain
-  // upstream's whole-string NFKD-then-lowercase order.
-  if (caseSensitive) {
-    return (text: string) => {
-      const code = text.charCodeAt(0);
-      return text.length === 1 && (code < 128 || (code >= 0x4e00 && code <= 0x9fff))
-        ? text : text.normalize("NFKD");
-    };
-  }
+  const normalize = caseSensitive
+    ? (text: string) => text.normalize("NFKD")
+    : (text: string) => text.normalize("NFKD").toLowerCase();
+  // Each document code point passes through this function, and normalizing
+  // is expensive, so do it once per distinct character. Memory is bounded by
+  // the number of characters in use, and freed after the operation.
+  const bmp = new Array<string | undefined>(0x10000);
+  const astral = new Map<string, string>();
   return (text: string) => {
-    const code = text.charCodeAt(0);
-    if (text.length === 1 && code < 128) {
-      return code >= 65 && code <= 90 ? String.fromCharCode(code + 32) : text;
-    }
-    if (text.length === 1 && code >= 0x4e00 && code <= 0x9fff) return text;
-    return text.normalize("NFKD").toLowerCase();
+    if (text.length === 1) return (bmp[text.charCodeAt(0)] ??= normalize(text));
+    if (text.length > 2) return normalize(text); // the query
+    let result = astral.get(text);
+    if (result === undefined) astral.set(text, (result = normalize(text)));
+    return result;
   };
 }
 
@@ -643,9 +635,7 @@ function matchNormalizedChar(
  * making the reason explicit rather than incidental.
  *
  * Cost: O(range length x query length) in the worst case, with one
- * `String.prototype.normalize` call per code point outside the ASCII/BMP
- * unified-CJK fast paths. These reduce constant costs but not complexity;
- * highly repetitive text with a long query is the bad shape (200k repeats
+ * `String.prototype.normalize` call per distinct character. Highly repetitive text with a long query is the bad shape (200k repeats
  * of one character with a 2000-character query takes ~2s). This is CM6's
  * own asymptotic behavior — its whole-document Replace All pays the same
  * on the same input — and this module is additionally bounded by the
