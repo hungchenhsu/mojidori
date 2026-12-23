@@ -2016,6 +2016,8 @@ function markBackOnDisk(doc: Doc): void {
   if (!doc.missingOnDisk) return;
   doc.missingOnDisk = false;
   if (tabs.activeId === doc.id) updateStatusBar(doc);
+}
+
 /** Another program renamed the file of `doc` within its folder. */
 function followRename(doc: Doc, from: string, to: string): void {
   void unwatchFile(from).catch(() => {});
