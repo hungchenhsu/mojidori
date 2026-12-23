@@ -1567,7 +1567,13 @@ export function createEditor(
   let currentIndentGuides: Extension = [];
   let currentSuspiciousChars: Extension = [];
   let currentPhrases: Extension = [];
+  // CodeMirror adds its styles as <style> elements, which the CSP only allows
+  // with this nonce. There is none in development, where Vite serves the page
+  // and the CSP is looser. The attribute reads as empty by design; the
+  // property doesn't.
+  const nonce = document.querySelector<HTMLStyleElement>("#csp-nonce")?.nonce ?? "";
   const extensions = [
+    EditorView.cspNonce.of(nonce),
     // `basicSetup` bundles CM6's fold gutter and fold keymap out of the box
     // (see node_modules/codemirror/dist/index.js: `foldGutter()` and
     // `...foldKeymap` are already in its array) — ROADMAP.md's "code
