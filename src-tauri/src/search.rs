@@ -197,15 +197,24 @@ fn map_in_parallel<T: Sync, R: Send>(
     std::thread::scope(|scope| {
         let threads: Vec<_> = items
             .chunks(share)
-            .map(|part| scope.spawn(move || part.iter().map(map).collect::<Vec<_>>()))
+            .map(|part| {
+                std::thread::Builder::new()
+                    .spawn_scoped(scope, move || part.iter().map(map).collect::<Vec<_>>())
+            })
             .collect();
-        // Join all of them first: the scope itself panics if a thread that
-        // panicked is left over.
-        let parts: Vec<_> = threads.into_iter().map(|thread| thread.join()).collect();
+        // Join all of them before looking at the results: the scope itself
+        // panics if a thread that panicked is left over.
+        let parts: Vec<Result<Vec<R>, String>> = threads
+            .into_iter()
+            .map(|thread| {
+                thread
+                    .map_err(|e| format!("Search failed: {e}"))?
+                    .join()
+                    .map_err(|_| "Search failed unexpectedly".to_string())
+            })
+            .collect();
         let parts: Result<Vec<_>, _> = parts.into_iter().collect();
-        parts
-            .map(|parts| parts.into_iter().flatten().collect())
-            .map_err(|_| "Search failed unexpectedly".to_string())
+        parts.map(|parts| parts.into_iter().flatten().collect())
     })
 }
 
