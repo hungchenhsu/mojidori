@@ -25,7 +25,11 @@ tauri-plugin-dialog = "2"
 tauri-plugin-process = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-encoding_rs = "0.8"
+# fast-legacy-encode: without it, encoding hanzi or kanji to Big5, GBK,
+# gb18030, or a Japanese encoding scans the mapping table for every character
+# (measured 2026-12: 16-45x slower; Hangul to EUC-KR about 3x). Costs ~176 KB
+# of lookup tables.
+encoding_rs = { version = "0.8.44", features = ["fast-legacy-encode"] }
 chardetng = "0.1"
 notify = "6"
 regex = "1"
