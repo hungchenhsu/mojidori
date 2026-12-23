@@ -57,6 +57,11 @@ Semantic Versioning compatibility guarantees.
   (#379, #381); bordered panel fields regain a visible keyboard focus
   state (#381).
 
+### Security
+
+- The interface only accepts styles that belong to the app: the content
+  security policy no longer allows arbitrary inline styles (#314).
+
 ### Fixed
 
 - Quitting from the menu or with Command+Q no longer skips the hot-exit
