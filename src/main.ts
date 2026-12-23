@@ -4268,16 +4268,19 @@ let closing = false;
 /** Longest wait for one backup. A write to a dead volume may never return,
  *  and then the user has to be asked instead. */
 const BACKUP_TIMEOUT_MS = 30_000;
+/** Something hit its limit. Stuck writes can occupy every worker thread of
+ *  the core, and then neither the question nor closing the window works. */
+let diskHangs = false;
 void getCurrentWindow().onCloseRequested(async (event) => {
   // Still restoring: nothing here is newer than what is on disk, and the
   // tab list isn't complete enough to write back.
   if (!startupGate.isOpen) return;
+  // Closing may take longer for a good reason (a running write, the backups,
+  // a question), so a second Quit must not give up on this window and skip
+  // the backups (quit.rs). With a hanging disk, giving up is the way out.
+  if (!diskHangs) void quitAnswered().catch(() => {});
   // Asked again while the first request is still being handled: one flush
   // and one dialog are enough.
-  // Closing may take longer for a good reason (a running write, the backups,
-  // a question), and every wait in it is limited, so a second Quit must not
-  // give up on this window and skip the backups (quit.rs).
-  void quitAnswered().catch(() => {});
   if (closing) {
     event.preventDefault();
     return;
@@ -4290,9 +4293,16 @@ void getCurrentWindow().onCloseRequested(async (event) => {
   }
 });
 
+/** The last session write. A failed one doesn't keep the window open. */
+async function writeSessionBeforeClosing(timeout: number): Promise<void> {
+  const written = sessionPersist.persist().then(() => true);
+  const result = await within(written, timeout, null).catch(() => false);
+  if (result === null) diskHangs = true;
+}
+
 async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
   // A save still running decides whether its document needs a backup.
-  await waitForWrites().catch(() => false);
+  diskHangs = !(await waitForWrites().catch(() => false));
   let failedTitles: string[] = [];
   let timeout = BACKUP_TIMEOUT_MS;
   // The window stays editable while the backups are written, so go again if
@@ -4308,7 +4318,10 @@ async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
         doc.id === tabs.activeId ? editor.content() : contentOf(doc.buffer);
       const ok = await within(backups.flush(doc, content), timeout, null);
       // The others go to the same folder.
-      if (ok === null) timeout = 1000;
+      if (ok === null) {
+        diskHangs = true;
+        timeout = 1000;
+      }
       if (!ok) failedTitles.push(doc.title);
     }
     if (failedTitles.length > 0 || updateFlushSignature() === before) break;
@@ -4333,7 +4346,7 @@ async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
       // sessionPersist, not a bare call: this must wait for whatever a
       // just-landed backup flush (see persistSession above) already
       // queued, or this final write could race it (v0.7 Track R).
-      await within(sessionPersist.persist(), timeout, undefined).catch(() => {});
+      await writeSessionBeforeClosing(timeout);
       // destroy() closes without re-emitting a close request.
       void getCurrentWindow().destroy();
     }
@@ -4341,7 +4354,7 @@ async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
   }
   // Same reasoning as the discard branch above: through sessionPersist so
   // this final write is ordered after anything already queued.
-  await within(sessionPersist.persist(), timeout, undefined).catch(() => {});
+  await writeSessionBeforeClosing(timeout);
 }
 
 document
