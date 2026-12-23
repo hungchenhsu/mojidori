@@ -9,32 +9,45 @@
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager, Runtime, State};
+use tauri::{AppHandle, Manager, Runtime};
 
 /// How long an unanswered quit must have been waiting before another one
 /// stops waiting. Long enough for a slow disk to finish the backups.
 const UNANSWERED: Duration = Duration::from_secs(10);
 
-/// When the oldest quit that the frontend has not answered was requested.
 #[derive(Default)]
-pub struct PendingQuit(Mutex<Option<Instant>>);
+pub struct PendingQuit(Mutex<State>);
+
+#[derive(Default)]
+struct State {
+    /// When the oldest quit that the frontend has not answered was requested.
+    since: Option<Instant>,
+    /// The user is being asked whether to quit without a backup.
+    asking: bool,
+}
 
 impl PendingQuit {
     /// Record a request; true means an earlier one was never answered.
     fn request(&self, now: Instant) -> bool {
-        let mut pending = self.0.lock().unwrap();
-        let since = *pending.get_or_insert(now);
+        let since = *self.0.lock().unwrap().since.get_or_insert(now);
         now.duration_since(since) >= UNANSWERED
     }
 
-    fn answered(&self) {
-        *self.0.lock().unwrap() = None;
+    fn answered(&self, asking: bool) {
+        *self.0.lock().unwrap() = State {
+            since: None,
+            asking,
+        };
     }
 
+    /// Whether to end the app without being asked again. Never during the
+    /// question: a request then stays unanswered if the disk hangs, but the
+    /// user has yet to decide.
     #[cfg(target_os = "macos")]
     fn is_unanswered(&self, now: Instant) -> bool {
-        let pending = *self.0.lock().unwrap();
-        pending.is_some_and(|since| now.duration_since(since) >= UNANSWERED)
+        let pending = self.0.lock().unwrap();
+        let waited = |since| now.duration_since(since) >= UNANSWERED;
+        !pending.asking && pending.since.is_some_and(waited)
     }
 }
 
@@ -74,16 +87,19 @@ pub fn request_from_system<R: Runtime>(app: &AppHandle<R>) -> bool {
 
 /// The user decided to keep the window open.
 #[tauri::command]
-pub fn quit_cancelled() {
+pub fn quit_cancelled(pending: tauri::State<PendingQuit>) {
+    // Requests made meanwhile are settled as well.
+    pending.answered(false);
     #[cfg(target_os = "macos")]
     crate::terminate_macos::answer(false);
 }
 
 /// The frontend is alive and has begun to close the window. That can take a
-/// while: it waits for running writes and backups, and may ask the user.
+/// while: it waits for running writes and backups, and may ask the user;
+/// `asking` is true when it is about to.
 #[tauri::command]
-pub fn quit_answered(pending: State<PendingQuit>) {
-    pending.answered();
+pub fn quit_answered(pending: tauri::State<PendingQuit>, asking: bool) {
+    pending.answered(asking);
 }
 
 #[cfg(test)]
@@ -110,10 +126,27 @@ mod tests {
         let pending = PendingQuit::default();
         let start = Instant::now();
         assert!(!pending.request(start));
-        pending.answered();
+        pending.answered(false);
         #[cfg(target_os = "macos")]
         assert!(!pending.is_unanswered(start + UNANSWERED * 3));
         assert!(!pending.request(start + UNANSWERED * 3));
         assert!(pending.request(start + UNANSWERED * 4));
+    }
+
+    #[test]
+    fn only_the_user_can_cut_the_question_short() {
+        let pending = PendingQuit::default();
+        let start = Instant::now();
+        pending.answered(true);
+        assert!(!pending.request(start));
+        #[cfg(target_os = "macos")]
+        assert!(!pending.is_unanswered(start + UNANSWERED));
+        assert!(pending.request(start + UNANSWERED));
+
+        // Cancelled: the next quit, whenever it comes, starts from scratch.
+        pending.answered(false);
+        assert!(!pending.request(start + UNANSWERED * 9));
+        #[cfg(target_os = "macos")]
+        assert!(pending.is_unanswered(start + UNANSWERED * 10));
     }
 }
