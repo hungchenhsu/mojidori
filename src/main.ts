@@ -1611,7 +1611,7 @@ async function drainLock(doc: Doc): Promise<void> {
  * (issue #124) rather than racing it — see savemutex.ts's module comment
  * for what that race used to do to the hot-exit backup and doc.fingerprint.
  * The deferred request isn't dropped: withLock's finally drains it once
- * the lock frees up, via reevaluateReload below.
+ * the lock frees up, via reevaluateChange below.
  */
 async function reloadFromDisk(doc: Doc): Promise<void> {
   if (!doc.path) return;
@@ -2081,7 +2081,7 @@ async function handleExternalChange(path: string): Promise<void> {
   // than special-case that here, defer through the exact same mechanism
   // reloadFromDisk itself already uses for "something else holds the
   // lock" (savemutex.ts's mustDefer + doc.pendingReload + drainLock): once
-  // whatever's in flight actually finishes, reevaluateReload's own guarded
+  // whatever's in flight actually finishes, reevaluateChange's own guarded
   // fetch decides for real against doc.fingerprint fully settled by then
   // — never against a mid-flight snapshot, so it can't repeat this race.
   if (mustDefer({ inFlight: doc.saveReloadInFlight })) {

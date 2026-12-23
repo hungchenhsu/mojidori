@@ -65,8 +65,10 @@ for that file, twice, 700 ms apart. The tab follows only if exactly one name
 leads to it and that name doesn't look like a backup of the old one.
 
 It gives up, and the file counts as removed, when it was moved to another
-folder, when a parent folder was renamed, and on file systems that report no
-index or creation date. Symlinks are never followed. After following, the
+folder, when a parent folder was renamed, when the file had more than one name
+(hard links), and on file systems that report no index or creation date. A
+second name made while the tab is open may go unnoticed; if the first one is
+then removed, that is a rename in two steps, and the tab follows. Symlinks are never followed. After following, the
 fingerprint check before saving still applies.
 
 ## Design notes from before that
