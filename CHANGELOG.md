@@ -30,6 +30,11 @@ Semantic Versioning compatibility guarantees.
   surface in all four themes, including warning text on its tinted badge
   (#385).
 
+### Performance
+
+- Saving Chinese and Japanese text in legacy encodings (Big5, GBK, gb18030,
+  Shift_JIS, EUC-JP) is 16 to 45 times faster.
+
 ### Accessibility
 
 - Every dialog is a labelled modal with a Tab focus trap, initial focus
