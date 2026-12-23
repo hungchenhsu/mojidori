@@ -19,8 +19,10 @@ pub(crate) struct Identity {
 }
 
 /// None for anything but a regular file, and where the file system doesn't
-/// tell enough to be sure (network drives, older Linux ones). A symlink has its own name, which
-/// says nothing about that of the file it leads to.
+/// tell enough to be sure (network drives, older Linux ones). A symlink has
+/// its own name, which says nothing about that of the file it leads to. And
+/// if a file has several names (hard links), removing one looks the same as
+/// renaming it to another.
 pub(crate) fn identify(path: &Path) -> Option<Identity> {
     let meta = std::fs::symlink_metadata(path).ok()?;
     if !meta.is_file() {
@@ -42,7 +44,7 @@ pub(crate) fn identify(path: &Path) -> Option<Identity> {
 #[cfg(unix)]
 fn volume_and_index(_: &Path, meta: &std::fs::Metadata) -> Option<(u64, u64)> {
     use std::os::unix::fs::MetadataExt;
-    Some((meta.dev(), meta.ino()))
+    (meta.nlink() <= 1).then(|| (meta.dev(), meta.ino()))
 }
 
 #[cfg(windows)]
@@ -50,7 +52,7 @@ fn volume_and_index(path: &Path, _: &std::fs::Metadata) -> Option<(u64, u64)> {
     // Not the 128-bit id that the probe recommends: only ReFS needs it, and
     // there the creation date and the search for a single match remain.
     let info = crate::filemeta::windows::information(path)?;
-    Some((info.volume.into(), info.index))
+    (info.links <= 1).then(|| (info.volume.into(), info.index))
 }
 
 #[cfg(not(any(unix, windows)))]
@@ -159,6 +161,19 @@ mod tests {
         std::fs::hard_link(&old, dir.join("b.txt")).unwrap();
         std::fs::rename(&old, dir.join("c.txt")).unwrap();
         assert_eq!(find(&old, identity), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn a_file_with_two_names_has_no_identity() {
+        let dir = folder("renames-hard-link");
+        let path = dir.join("a.txt");
+        std::fs::write(&path, "x").unwrap();
+        std::fs::hard_link(&path, dir.join("b.txt")).unwrap();
+        assert_eq!(identify(&path), None);
+        std::fs::remove_file(dir.join("b.txt")).unwrap();
+        assert!(identify(&path).is_some());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -30,7 +30,7 @@ use tauri::{AppHandle, Emitter, Runtime, State};
 type Aliases = HashMap<PathBuf, Vec<String>>;
 
 /// Watched path, as the frontend spells it -> the file it last stood for.
-type Identities = HashMap<String, renames::Identity>;
+type Identities = HashMap<String, Option<renames::Identity>>;
 
 pub struct WatcherState {
     watcher: Mutex<RecommendedWatcher>,
@@ -129,9 +129,10 @@ fn update_identities(identities: &Mutex<Identities>, paths: &[String]) {
             continue;
         }
         // Without the lock, because a network drive may take its time.
-        let Some(identity) = renames::identify(Path::new(path)) else {
+        let identity = renames::identify(Path::new(path));
+        if identity.is_none() && std::fs::symlink_metadata(path).is_err() {
             continue;
-        };
+        }
         if let Some(known) = identities.lock().unwrap().get_mut(path) {
             *known = identity;
         }
@@ -142,7 +143,7 @@ fn update_identities(identities: &Mutex<Identities>, paths: &[String]) {
 /// None if it is still there, was removed, or can't be told for sure.
 #[tauri::command(async)]
 pub fn renamed_to(state: State<WatcherState>, path: String) -> Option<String> {
-    let identity = *state.identities.lock().unwrap().get(&path)?;
+    let identity = (*state.identities.lock().unwrap().get(&path)?)?;
     let new = renames::find(Path::new(&path), identity)?;
     new.into_os_string().into_string().ok()
 }
@@ -158,7 +159,8 @@ pub fn watch_file(state: State<WatcherState>, path: String) -> Result<(), String
         .map_err(|e| format!("Cannot watch {path}: {e}"));
     if result.is_err() {
         remove_alias(&mut state.aliases.lock().unwrap(), &path);
-    } else if let Some(identity) = renames::identify(Path::new(&path)) {
+    } else {
+        let identity = renames::identify(Path::new(&path));
         state.identities.lock().unwrap().insert(path, identity);
     }
     result
@@ -190,17 +192,26 @@ mod tests {
         identities
             .lock()
             .unwrap()
-            .insert(path.clone(), renames::identify(&file).unwrap());
+            .insert(path.clone(), renames::identify(&file));
 
         crate::atomic_write(&file, b"saved").unwrap();
         update_identities(&identities, &[path.clone(), "/unwatched".into()]);
         assert_eq!(identities.lock().unwrap().len(), 1);
-        assert_eq!(known(&path), renames::identify(&file).unwrap());
+        assert!(known(&path).is_some());
+        assert_eq!(known(&path), renames::identify(&file));
+
+        // A second name, later removed, must not count as a rename.
+        let other = dir.join("other.txt");
+        std::fs::hard_link(&file, &other).unwrap();
+        update_identities(&identities, std::slice::from_ref(&path));
+        assert_eq!(known(&path), None);
+        std::fs::remove_file(&other).unwrap();
+        update_identities(&identities, std::slice::from_ref(&path));
 
         let new = dir.join("b.txt");
         std::fs::rename(&file, &new).unwrap();
         update_identities(&identities, std::slice::from_ref(&path));
-        assert_eq!(renames::find(&file, known(&path)), Some(new));
+        assert_eq!(renames::find(&file, known(&path).unwrap()), Some(new));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

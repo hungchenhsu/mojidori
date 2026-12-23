@@ -1545,7 +1545,7 @@ async function drainLock(doc: Doc): Promise<void> {
   if (step.kind === "done") return;
   if (step.kind === "reload") {
     doc.pendingReload = false;
-    await withLock(doc, "reload", () => reevaluateReload(doc));
+    await withLock(doc, "reload", () => reevaluateChange(doc));
     return;
   }
   const resolvers = pendingSaveResolvers.get(doc.id) ?? [];
@@ -1871,6 +1871,18 @@ async function reevaluateReload(doc: Doc): Promise<void> {
     // one unwinds to this same catch.
     await markMissingIfConfirmed(doc, path);
   }
+}
+
+/** A change was reported while something else held the lock. It may have
+ *  been a rename, and nothing reports that again. */
+async function reevaluateChange(doc: Doc): Promise<void> {
+  const { path } = doc;
+  const renamed = path === null ? null : await confirmRename(path, renamedTo);
+  if (!tabs.docs.includes(doc)) return;
+  if (path !== null && renamed !== null && !tabs.findByPath(renamed)) {
+    followRename(doc, path, renamed);
+  }
+  await reevaluateReload(doc);
 }
 
 /** Shared state mutation once a freshly-opened `opened` has been decided
