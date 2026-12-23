@@ -184,8 +184,13 @@ fn search_file(
     Ok(Some(matches))
 }
 
-/// `items` mapped by a few threads, results in the same order.
-fn map_in_parallel<T: Sync, R: Send>(items: &[T], map: impl Fn(&T) -> R + Sync) -> Vec<R> {
+/// `items` mapped by a few threads, results in the same order. A panic is
+/// returned as an error: the frontend would otherwise wait for an answer
+/// forever.
+fn map_in_parallel<T: Sync, R: Send>(
+    items: &[T],
+    map: impl Fn(&T) -> R + Sync,
+) -> Result<Vec<R>, String> {
     let workers = std::thread::available_parallelism().map_or(1, |n| n.get().min(MAX_WORKERS));
     let share = items.len().div_ceil(workers).max(1);
     let map = &map;
@@ -194,10 +199,13 @@ fn map_in_parallel<T: Sync, R: Send>(items: &[T], map: impl Fn(&T) -> R + Sync) 
             .chunks(share)
             .map(|part| scope.spawn(move || part.iter().map(map).collect::<Vec<_>>()))
             .collect();
-        threads
-            .into_iter()
-            .flat_map(|thread| thread.join().expect("a search thread panicked"))
-            .collect()
+        // Join all of them first: the scope itself panics if a thread that
+        // panicked is left over.
+        let parts: Vec<_> = threads.into_iter().map(|thread| thread.join()).collect();
+        let parts: Result<Vec<_>, _> = parts.into_iter().collect();
+        parts
+            .map(|parts| parts.into_iter().flatten().collect())
+            .map_err(|_| "Search failed unexpectedly".to_string())
     })
 }
 
@@ -246,7 +254,7 @@ fn search_in_folder_with_extensions(
                 return Ok(None);
             }
             search_file(path, &matcher, extension_encodings)
-        });
+        })?;
         if is_cancelled() {
             return Ok(cancelled());
         }
@@ -334,6 +342,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn a_panic_in_a_search_thread_becomes_an_error() {
+        let items: Vec<u32> = (0..100).collect();
+        assert_eq!(map_in_parallel(&items, |n| n + 1).unwrap()[99], 100);
+        assert!(map_in_parallel(&items, |n| assert!(*n < 50)).is_err());
     }
 
     #[test]
