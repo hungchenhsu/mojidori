@@ -61,6 +61,10 @@ Semantic Versioning compatibility guarantees.
   session is still being restored can no longer overwrite restored text or
   the saved session. The tab that was active last time is also restored when
   an earlier file is missing.
+- Saving a file that was opened with decoding errors asks first, because the
+  unreadable bytes would be replaced for good.
+- After a relaunch, saving a restored tab notices that another program
+  changed or removed the file meanwhile, instead of overwriting it.
 - Opening the same file twice in quick succession no longer creates two
   tabs.
 - Batch Conversion and Replace in Files no longer rewrite binary files that

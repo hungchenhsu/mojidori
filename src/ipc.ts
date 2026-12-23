@@ -298,6 +298,12 @@ export function documentFingerprint(path: string): Promise<unknown> {
   return invoke<unknown>("document_fingerprint", { path });
 }
 
+/** Turn a fingerprint saved by an earlier run into this run's baseline: one
+ *  that matches the file if nothing changed it since, and fails otherwise. */
+export function resumeFingerprint(path: string, saved: unknown): Promise<unknown> {
+  return invoke<unknown>("resume_fingerprint", { path, saved });
+}
+
 export interface LineEndingDistribution {
   lf: number;
   crlf: number;
@@ -482,6 +488,11 @@ export interface SessionFile {
    *  restored on relaunch so a locked tab stays locked — see
    *  src-tauri/src/session.rs `SessionFile::user_read_only`. */
   userReadOnly: boolean;
+  /** Decoded with errors; only stored with `backup`. */
+  malformed: boolean;
+  /** `Doc.fingerprint` of the version the backed-up edits are based on;
+   *  only stored with `backup`. Pass it through `resumeFingerprint`. */
+  fingerprint: unknown;
 }
 
 export interface SessionData {

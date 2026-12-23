@@ -483,6 +483,10 @@ Three independent reviews of the Rust core and the main frontend modules.
   minimized or hidden, and with an open/save dialog showing; and a failed
   backup (config folder made read-only): the dialog appears once, and
   cancelling it keeps the app open.
+- [x] Save gates: saving over a file that decoded with errors asks first, and
+  a tab restored with unsaved edits keeps the fingerprint of the version it
+  was based on, so its first save after a relaunch still detects an outside
+  change. Native acceptance pending: both dialogs.
 - [x] Folder-wide operations leave alone what they shouldn't touch: files
   with a NUL byte near the start are skipped, Batch Conversion honors the
   per-extension encoding, and Replace in Files copies the bytes around a
