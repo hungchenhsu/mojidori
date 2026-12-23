@@ -45,6 +45,8 @@ mod store;
 mod streamcodec;
 mod streamconvert;
 mod streamreplace;
+#[cfg(target_os = "macos")]
+mod terminate_macos;
 #[cfg(test)]
 mod testutil;
 // Test-only pin against tauri_plugin_updater's Error Display strings — see
@@ -1529,6 +1531,8 @@ pub fn run() {
             }
             let state = watcher::init(app.handle().clone())?;
             app.manage(state);
+            #[cfg(target_os = "macos")]
+            terminate_macos::install(app.handle());
             // Before the menu and the frontend read them.
             store::set_aside_damaged_files(app.handle());
             // Built in setup (not Builder::menu) because the menu reads
@@ -1603,6 +1607,7 @@ pub fn run() {
             prefs::save_preferences,
             menu::sync_theme_menu,
             quit::quit_answered,
+            quit::quit_cancelled,
             pending_writes::wait_for_writes,
             menu::sync_read_only_menu,
             menu::sync_reopen_closed_tab_menu,
@@ -1672,6 +1677,10 @@ pub fn run() {
                     _app.state::<PendingFiles>().0.lock().unwrap().extend(paths);
                     let _ = _app.emit("mojidori://open-files", ());
                 }
+            }
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::ExitRequested { .. } = _event {
+                terminate_macos::answer(true);
             }
             if let tauri::RunEvent::Exit = _event {
                 pending_writes::finish_before_exit();

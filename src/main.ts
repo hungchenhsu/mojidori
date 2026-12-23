@@ -68,6 +68,7 @@ import {
   type OpenedDocument,
   type PaletteCommand,
   quitAnswered,
+  quitCancelled,
   waitForWrites,
   lineEndingDistribution,
   renamedTo,
@@ -4449,25 +4450,30 @@ const BACKUP_TIMEOUT_MS = 30_000;
 /** Something hit its limit. Stuck writes can occupy every worker thread of
  *  the core, and then neither the question nor closing the window works. */
 let diskHangs = false;
+/** The question about failed backups is open. */
+let asking = false;
 void getCurrentWindow().onCloseRequested(async (event) => {
   // Still restoring: nothing here is newer than what is on disk, and the
   // tab list isn't complete enough to write back.
   if (!startupGate.isOpen) return;
+  // Asked again while the first request is still being handled: one flush
+  // and one dialog are enough.
+  if (closing) {
+    if (!diskHangs) void quitAnswered(asking).catch(() => {});
+    event.preventDefault();
+    return;
+  }
   // Closing may take longer for a good reason (a running write, the backups,
   // a question), so a second Quit must not give up on this window and skip
   // the backups (quit.rs). With a hanging disk, giving up is the way out.
   if (!diskHangs) void quitAnswered().catch(() => {});
-  // Asked again while the first request is still being handled: one flush
-  // and one dialog are enough.
-  if (closing) {
-    event.preventDefault();
-    return;
-  }
   closing = true;
+  let closes = false;
   try {
-    await handleCloseRequest(event);
+    closes = await handleCloseRequest(event);
   } finally {
     closing = false;
+    if (!closes) void quitCancelled().catch(() => {});
   }
 });
 
@@ -4478,9 +4484,12 @@ async function writeSessionBeforeClosing(timeout: number): Promise<void> {
   if (result === null) diskHangs = true;
 }
 
-async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
+/** False if the window stays open. */
+async function handleCloseRequest(event: CloseRequestedEvent): Promise<boolean> {
   // A save still running decides whether its document needs a backup.
   diskHangs = !(await waitForWrites().catch(() => false));
+  // It may have recovered since an earlier request, which wasn't answered.
+  if (!diskHangs) void quitAnswered().catch(() => {});
   let failedTitles: string[] = [];
   let timeout = BACKUP_TIMEOUT_MS;
   // The window stays editable while the backups are written, so go again if
@@ -4506,6 +4515,9 @@ async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
   }
   if (failedTitles.length > 0) {
     event.preventDefault();
+    // Whatever the disk does, the question must not be cut short.
+    asking = true;
+    void quitAnswered(true).catch(() => {});
     // A rejected dialog counts as cancel — staying open is the safe side.
     const discard = await confirmDialog(
       t("dialog.backupFailedMessage", failedTitles),
@@ -4515,7 +4527,9 @@ async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
         okLabel: t("dialog.backupFailedDiscard"),
       },
     ).catch(() => false);
+    asking = false;
     if (discard) {
+      void quitAnswered().catch(() => {});
       // Deliberately keep any backup a *previous* flush wrote, and keep
       // the session referencing it: the next launch may resurrect an
       // older version of these docs as dirty tabs. Losing only the very
@@ -4528,11 +4542,12 @@ async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
       // destroy() closes without re-emitting a close request.
       void getCurrentWindow().destroy();
     }
-    return;
+    return discard;
   }
   // Same reasoning as the discard branch above: through sessionPersist so
   // this final write is ordered after anything already queued.
   await writeSessionBeforeClosing(timeout);
+  return true;
 }
 
 document
