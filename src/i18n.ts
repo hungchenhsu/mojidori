@@ -483,6 +483,9 @@ export interface Messages {
   "dialog.byteDriftTitle": string;
   "dialog.byteDriftMessage": (encoding: string) => string;
   "dialog.byteDriftConfirm": string;
+  "dialog.malformedSaveTitle": string;
+  "dialog.malformedSaveMessage": (title: string) => string;
+  "dialog.malformedSaveConfirm": string;
   /** Shown by the Preferences dialog's Save button (preferences.ts
    *  showPreferencesDialog) when savePreferences rejects. Unlike the
    *  file's other six savePreferences call sites (ambient font/theme/
@@ -983,6 +986,10 @@ const en: Messages = {
     `Saving will normalize them to their canonical byte form — the text won't change, ` +
     `but the original bytes will, and this can't be undone.`,
   "dialog.byteDriftConfirm": "Save Anyway",
+  "dialog.malformedSaveTitle": "File has unreadable characters",
+  "dialog.malformedSaveMessage": (title) =>
+    `“${title}” has characters that couldn't be read with the current encoding; they show as �. Saving replaces the original data behind them for good. To keep it, cancel and reopen the file with another encoding.`,
+  "dialog.malformedSaveConfirm": "Save Anyway",
   "dialog.preferencesSaveFailedTitle": "Preferences save failed",
 
   "encoding.utf8": "UTF-8",
@@ -1400,6 +1407,10 @@ const zhTW: Messages = {
     `此檔案含有 ${encoding} 中無法逐位元組保留的位元組序列，儲存將把它們正規化為標準形式——` +
     `文字內容不會改變，但原始位元組會遺失，且無法復原。`,
   "dialog.byteDriftConfirm": "仍要儲存",
+  "dialog.malformedSaveTitle": "檔案含有無法讀取的字元",
+  "dialog.malformedSaveMessage": (title) =>
+    `「${title}」有部分內容無法用目前的編碼讀取，畫面上顯示為 �。儲存後，這些地方的原始資料就無法復原。想保留的話，請先取消，再用其他編碼重新開啟。`,
+  "dialog.malformedSaveConfirm": "仍要儲存",
   "dialog.preferencesSaveFailedTitle": "偏好設定儲存失敗",
 
   "encoding.utf8": "UTF-8",
@@ -1844,6 +1855,10 @@ const ja: Messages = {
     `正規の形式に正規化されます。テキスト自体は変わりませんが、元のバイト列は失われ、元に戻す` +
     `ことはできません。`,
   "dialog.byteDriftConfirm": "このまま保存",
+  "dialog.malformedSaveTitle": "読み取れない文字があります",
+  "dialog.malformedSaveMessage": (title) =>
+    `「${title}」には、現在のエンコーディングで読み取れず � と表示されている部分があります。保存すると、その部分の元のデータは失われ、元に戻せません。残すには、キャンセルして別のエンコーディングで開き直してください。`,
+  "dialog.malformedSaveConfirm": "このまま保存",
   "dialog.preferencesSaveFailedTitle": "環境設定の保存に失敗しました",
 
   "encoding.utf8": "UTF-8",
@@ -2259,6 +2274,10 @@ const zhCN: Messages = {
     `此文件包含无法逐字节保留的 ${encoding} 字节序列，保存将把它们规范化为标准形式——` +
     `文本内容不会改变，但原始字节会丢失，且无法撤销。`,
   "dialog.byteDriftConfirm": "仍要保存",
+  "dialog.malformedSaveTitle": "文件含有无法读取的字符",
+  "dialog.malformedSaveMessage": (title) =>
+    `“${title}”有部分内容无法用当前编码读取，显示为 �。保存后，这些地方的原始数据就无法恢复。想保留的话，请先取消，再用其他编码重新打开。`,
+  "dialog.malformedSaveConfirm": "仍要保存",
   "dialog.preferencesSaveFailedTitle": "首选项保存失败",
 
   "encoding.utf8": "UTF-8",

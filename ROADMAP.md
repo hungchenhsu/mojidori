@@ -476,6 +476,10 @@ Three independent reviews of the Rust core and the main frontend modules.
   minimized or hidden, and with an open/save dialog showing; and a failed
   backup (config folder made read-only): the dialog appears once, and
   cancelling it keeps the app open.
+- [x] Save gates: saving over a file that decoded with errors asks first, and
+  a tab restored with unsaved edits keeps the fingerprint of the version it
+  was based on, so its first save after a relaunch still detects an outside
+  change. Native acceptance pending: both dialogs.
 
 ## Explicit non-goals
 

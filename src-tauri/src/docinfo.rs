@@ -103,6 +103,12 @@ pub fn document_fingerprint(path: String) -> Result<Fingerprint, String> {
         .map_err(|e| format!("Failed to read {path}: {e}"))
 }
 
+/// See [`Fingerprint::resumed`].
+#[tauri::command(async)]
+pub fn resume_fingerprint(path: String, saved: Fingerprint) -> Fingerprint {
+    saved.resumed(std::path::Path::new(&path))
+}
+
 #[derive(Serialize, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct LineEndingDistribution {

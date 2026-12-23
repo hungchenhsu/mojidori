@@ -163,6 +163,18 @@ impl Fingerprint {
     pub fn matches_path(&self, path: &Path) -> bool {
         matches!(Self::from_path(path), Ok(current) if current == *self)
     }
+
+    /// The baseline for a document restored from an earlier run of the app.
+    /// Device numbers can differ after a restart, so there only size and
+    /// time decide (all Windows ever has): if they match, the result is the
+    /// file's current fingerprint, otherwise this one, which then fails
+    /// [`Self::matches_path`] like any other outside change.
+    pub fn resumed(self, path: &Path) -> Self {
+        match Self::from_path(path) {
+            Ok(now) if (now.len, now.modified) == (self.len, self.modified) => now,
+            _ => self,
+        }
+    }
 }
 
 #[cfg(unix)]
@@ -181,6 +193,27 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn resumed_accepts_an_untouched_file_and_still_fails_a_changed_one() {
+        let dir = fixture_dir("resumed");
+        let file = dir.join("doc.txt");
+        std::fs::write(&file, b"hello").unwrap();
+        #[allow(unused_mut)]
+        let mut saved = Fingerprint::from_path(&file).unwrap();
+        #[cfg(unix)]
+        {
+            saved.identity.0 += 1; // the volume got another device number
+            assert!(!saved.matches_path(&file));
+        }
+        assert!(saved.resumed(&file).matches_path(&file));
+
+        std::fs::write(&file, b"changed by something else").unwrap();
+        assert!(!saved.resumed(&file).matches_path(&file));
+        std::fs::remove_file(&file).unwrap();
+        assert!(!saved.resumed(&file).matches_path(&file));
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
