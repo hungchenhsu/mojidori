@@ -20,6 +20,7 @@ import { installModal } from "./modal";
 import { confirm as confirmDialog, open as openDialog } from "@tauri-apps/plugin-dialog";
 import { t } from "./i18n";
 import {
+  cancelSearch,
   executeReplaceInFolder,
   scanReplaceInFolder,
   searchInFolder,
@@ -239,9 +240,9 @@ export function showFindInFiles(
     // Rust command runs to completion regardless of whether this panel is
     // still open to show the outcome (batchconvert.ts issue #97's same
     // reasoning, applied here). Plain find has no such guard: a search has
-    // no destructive consequence to protect, so closing mid-search stays
-    // exactly as before.
+    // no destructive consequence to protect, so closing just stops it.
     if (busyReplace) return;
+    abandonSearch();
     document.removeEventListener("mousedown", onAway);
     overlay.remove();
   };
@@ -573,8 +574,12 @@ export function showFindInFiles(
   // than surfaced, since surfacing it would overwrite that same headline;
   // the next explicit Enter-triggered search still reports any real
   // problem normally.
+  //
+  // Starting it would stop a search the user has begun meanwhile, whose
+  // result is just as fresh, so it gives way to one.
   const silentRefreshList = async (): Promise<void> => {
-    if (!lastFolder) return;
+    if (!lastFolder || isSearching()) return;
+    const mySearchGeneration = searchGeneration;
     try {
       const results = await searchInFolder(
         lastFolder,
@@ -582,6 +587,7 @@ export function showFindInFiles(
         caseBox.checked,
         regexBox.checked,
       );
+      if (results.cancelled || mySearchGeneration !== searchGeneration) return;
       renderMatches(results.matches);
       renderScanErrors(results.scanErrors);
     } catch {
@@ -592,6 +598,8 @@ export function showFindInFiles(
   const runReplaceScan = async (): Promise<void> => {
     if (busyReplace) return;
     if (!lastFolder || input.value === "") return;
+    // A search finishing later would write its matches over the preview.
+    abandonSearch();
     replaceGeneration += 1;
     const myGeneration = replaceGeneration;
     const params: ReplaceParams = {
@@ -732,10 +740,17 @@ export function showFindInFiles(
   // into search history, scanErrors from the wrong search shown.
   let searchGeneration = 0;
   let runningGeneration = 0;
+  // A search is running and its result is still wanted.
+  const isSearching = (): boolean => searching && runningGeneration === searchGeneration;
+  // Makes any response still to come stale, and stops the search in the core.
+  const abandonSearch = (): void => {
+    if (isSearching()) cancelSearch();
+    searchGeneration += 1;
+  };
   const runSearch = async (): Promise<void> => {
     // Only the same search blocks a repeat; one that an edit has already
     // superseded must not make the user wait for it.
-    if (searching && runningGeneration === searchGeneration) return;
+    if (isSearching()) return;
     const query = input.value;
     if (!lastFolder || query === "") return;
     searching = true;
@@ -763,6 +778,11 @@ export function showFindInFiles(
       // discard it unrendered and unrecorded (issue #215's fix, mirroring
       // replaceGeneration's issue #95 guard above).
       if (mySearchGeneration !== searchGeneration) return;
+      // Normally caught above already; never "0 matches", never an error.
+      if (results.cancelled) {
+        status.textContent = "";
+        return;
+      }
       // Recorded on every successful search, matches or not — mirrors the
       // CM6 panel's own commitFind, which fires on Enter regardless of
       // whether anything was found.
@@ -807,8 +827,8 @@ export function showFindInFiles(
   const supersedeSearch = (): void => {
     // The response will be discarded, so nothing else would clear this. Once
     // superseded, the status line belongs to whatever came after.
-    if (searching && runningGeneration === searchGeneration) status.textContent = "";
-    searchGeneration += 1;
+    if (isSearching()) status.textContent = "";
+    abandonSearch();
     invalidatePreview();
   };
   input.addEventListener("input", supersedeSearch);

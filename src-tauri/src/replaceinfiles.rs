@@ -147,45 +147,24 @@
 //!   scan time and `decode_error` at execute time — matching
 //!   ARCHITECTURE.md's hard constraint that a decode error must surface to
 //!   the user, never be silently treated as fine.
-//! - **5 MiB cap**: matches `search.rs::MAX_FILE_SIZE`. Unlike
-//!   `search.rs::collect_files`, which silently drops an oversized file
-//!   from its walk, [`collect_files`] here is a twin implementation (same
-//!   `SKIP_DIRS`/dotdir/symlink rules, reusing `search::ScanError` as-is)
-//!   that does *not* filter by size at walk time — this module's own size
-//!   check happens per file, after opening, specifically so an oversized
-//!   file can be *reported* `skipped_reason` rather than silently vanish
-//!   from consideration (this module's requirement goes beyond
-//!   `search.rs`'s own, so the walk can't be reused unmodified — same
-//!   "twin, not shared" precedent `batch.rs::collect_files` already
-//!   established for its own, differently-shaped needs).
+//! - **5 MiB cap**: matches `search.rs::MAX_FILE_SIZE`, but the folder walk
+//!   (`folderwalk.rs`) keeps larger files, so each can be *reported*
+//!   `skipped_reason` after opening instead of vanishing as in a search.
 
 use crate::encoding;
+use crate::folderwalk::{collect_files, ScanError};
 use crate::fsguard::Fingerprint;
 use crate::linebreak;
 use crate::normalize;
-use crate::search::ScanError;
 use encoding_rs::Encoding;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use tauri::{AppHandle, Runtime};
 
-/// Directory names never descended into — matches `search.rs::SKIP_DIRS`
-/// (and `batch.rs`'s own identical copy).
-const SKIP_DIRS: &[&str] = &[
-    ".git",
-    ".hg",
-    ".svn",
-    "node_modules",
-    "target",
-    "dist",
-    "build",
-];
-
-/// Matches `search.rs::MAX_FILE_SIZE`. See the module doc for why this
-/// module's own walk can't reuse `search.rs::collect_files` unmodified to
-/// enforce it.
+/// Matches `search.rs::MAX_FILE_SIZE`; checked per file, not by the walk (see
+/// the module doc).
 const MAX_FILE_SIZE: u64 = 5 * 1024 * 1024;
 
 /// Soft cap on how many entries `scan_replace_in_folder` returns before
@@ -301,64 +280,6 @@ pub(crate) fn build_matcher(
         .case_insensitive(!case_sensitive)
         .build()
         .map_err(|e| format!("Invalid regex: {e}"))
-}
-
-/// Recursively collect every file under `dir`, skipping dotdirs,
-/// `SKIP_DIRS`, and symlinks — identical traversal rules to
-/// `search.rs::collect_files`, but *not* filtering by size (see the module
-/// doc for why this module's `skipped_reason` requirement means it can't
-/// reuse that function unmodified). `search::ScanError` is reused as-is: a
-/// directory that can't be listed, or an entry whose metadata can't be
-/// read, is recorded here and the walk continues with whatever the rest of
-/// the tree can still offer — never silently dropped (issue #116/#130's
-/// fix, carried over by construction).
-fn collect_files(dir: &Path, files: &mut Vec<PathBuf>, scan_errors: &mut Vec<ScanError>) {
-    let entries = match std::fs::read_dir(dir) {
-        Ok(entries) => entries,
-        Err(e) => {
-            scan_errors.push(ScanError {
-                path: dir.to_string_lossy().into_owned(),
-                message: e.to_string(),
-            });
-            return;
-        }
-    };
-    for entry in entries {
-        let entry = match entry {
-            Ok(entry) => entry,
-            Err(e) => {
-                scan_errors.push(ScanError {
-                    path: dir.to_string_lossy().into_owned(),
-                    message: e.to_string(),
-                });
-                continue;
-            }
-        };
-        let path = entry.path();
-        let meta = match entry.metadata() {
-            Ok(meta) => meta,
-            Err(e) => {
-                scan_errors.push(ScanError {
-                    path: path.to_string_lossy().into_owned(),
-                    message: e.to_string(),
-                });
-                continue;
-            }
-        };
-        if path.is_symlink() {
-            continue;
-        }
-        if meta.is_dir() {
-            let name = entry.file_name();
-            let name = name.to_string_lossy();
-            if name.starts_with('.') || SKIP_DIRS.contains(&name.as_ref()) {
-                continue;
-            }
-            collect_files(&path, files, scan_errors);
-        } else if meta.is_file() {
-            files.push(path);
-        }
-    }
 }
 
 /// Read at most `MAX_FILE_SIZE + 1` bytes from `file` — bounds memory use
@@ -583,11 +504,9 @@ pub fn scan_replace_in_folder_with_extensions(
     }
     let matcher = build_matcher(&query, case_sensitive, use_regex)?;
 
-    std::fs::read_dir(&folder).map_err(|e| format!("Cannot read folder {folder}: {e}"))?;
-
-    let mut files = Vec::new();
-    let mut scan_errors = Vec::new();
-    collect_files(Path::new(&folder), &mut files, &mut scan_errors);
+    // No filter: an oversized file has to be reported, not left out.
+    let walk = collect_files(&folder, |_, _| Ok(true))?;
+    let mut scan_errors = walk.scan_errors;
 
     let mut entries = Vec::new();
     let mut truncated = false;
@@ -595,7 +514,7 @@ pub fn scan_replace_in_folder_with_extensions(
     // Skipped files have their own cap: sharing one would let enough of them
     // hide every real match, and a folder of large media files has thousands.
     let (mut matched, mut skipped) = (0usize, 0usize);
-    for path in &files {
+    for path in &walk.files {
         if matched >= MAX_ENTRIES {
             truncated = true;
             break;
@@ -1082,6 +1001,7 @@ pub fn execute_replace_in_folder<R: Runtime>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     fn fixture_dir(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(

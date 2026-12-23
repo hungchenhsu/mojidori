@@ -26,6 +26,8 @@ Semantic Versioning compatibility guarantees.
   strip whose active tab joins the editor surface, with close buttons
   revealed on hover (#377); a borderless, uniformly sized status bar
   (#379); tidier Batch Conversion and Find in Files panels (#381).
+- Batch Conversion checks that each file is still the one shown in the scan.
+  A file that changed in between is listed instead of converted.
 - Secondary text and status colors meet WCAG AA contrast (4.5:1) on every
   surface in all four themes, including warning text on its tinted badge
   (#385).
@@ -86,6 +88,12 @@ Semantic Versioning compatibility guarantees.
   500-file limit of Replace in Files.
 - Editing the query while Find in Files is searching no longer leaves
   "Searching…" on screen or blocks the next search.
+- A new search in Find in Files, a changed query, or closing the panel stops
+  the search that is still running instead of letting it read on.
+- Matches from a search still running can no longer cover the Replace in
+  Files preview.
+- Files on network drives with very large file numbers no longer look as if
+  another program had changed them (macOS and Linux).
 - Auto-reload now works for files opened through a symlink, `/tmp`, a
   different letter case, or a decomposed (NFD) name on macOS (#384; found
   while investigating #280).
@@ -102,6 +110,7 @@ Semantic Versioning compatibility guarantees.
 
 ### Performance
 
+- Find in Files reads and searches up to four files at a time.
 - Replace in Selection skips identity NFKD normalization for ASCII and
   the basic CJK Unified Ideographs block U+4E00..U+9FFF while preserving
   CodeMirror's matching semantics. Adds a reproducible CPU benchmark;

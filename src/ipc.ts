@@ -716,20 +716,37 @@ export interface SearchResults {
    *  failing to open is a harder failure than this — `searchInFolder`
    *  rejects outright instead of returning an empty-looking result. */
   scanErrors: SearchScanError[];
+  /** True when a newer search or `cancelSearch` stopped this one; the rest
+   *  is then empty and must not be shown as a result. */
+  cancelled: boolean;
 }
 
+// Only ever grows, so the core can tell which search is newer whatever order
+// the calls arrive in. Based on the clock because a page reload starts this
+// module over while the core keeps running.
+let lastSearchId = 0;
+
+/** Starting a search stops the previous one if it is still running. */
 export function searchInFolder(
   folder: string,
   query: string,
   caseSensitive: boolean,
   useRegex: boolean,
 ): Promise<SearchResults> {
+  lastSearchId = Math.max(lastSearchId + 1, Date.now());
   return invoke<SearchResults>("search_in_folder", {
     folder,
     query,
     caseSensitive,
     useRegex,
+    searchId: lastSearchId,
   });
+}
+
+/** Stop the latest `searchInFolder`, if still running; it resolves with
+ *  `cancelled: true`. Failing to stop it only wastes work. */
+export function cancelSearch(): void {
+  void invoke<void>("cancel_search", { searchId: lastSearchId }).catch(() => {});
 }
 
 export interface ReplaceScanEntry {
@@ -971,6 +988,11 @@ export interface BatchEntry {
    *  Also `false` (skipped, not computed) when the file's own on-disk line
    *  ending is "Mixed" — a rebuild can't reproduce a mixed-style file. */
   byteDrift: boolean;
+  /** Opaque snapshot of the file as of this scan (see
+   *  src-tauri/src/fsguard.rs), sent back as
+   *  `BatchConvertTarget.expectedFingerprint`. `null` for a file that was
+   *  never decoded. */
+  fingerprint: unknown;
 }
 
 export interface BatchScanError {
@@ -1023,30 +1045,39 @@ export function scanBatchConversion(
   });
 }
 
+export interface BatchConvertTarget {
+  path: string;
+  expectedFingerprint: unknown;
+}
+
 export interface BatchConvertResult {
   path: string;
   ok: boolean;
   message: string;
+  /** The file changed after the scan, so it was left alone (`ok: false`). */
+  changedSinceScan: boolean;
 }
 
 /**
- * Convert every path in `paths` to `targetEncoding`/`withBom` (or leave
+ * Convert every file in `files` to `targetEncoding`/`withBom` (or leave
  * each file's own encoding alone with `targetEncoding: "keep"`), unifying
  * line endings per `lineEnding` (`"keep"` | `"LF"` | `"CRLF"`), one atomic
- * write per file. Never trusts a prior scan's snapshot — each file is
+ * write per file. A file that no longer matches its `expectedFingerprint`
+ * comes back with `changedSinceScan: true` and is left untouched. Never
+ * trusts a prior scan's snapshot beyond that — each file is
  * re-detected and re-decoded fresh from disk; a file that no longer
  * decodes cleanly or would lose data under the target encoding comes back
  * with `ok: false` and is left untouched. One file's failure never stops
  * the rest of the batch.
  */
 export function executeBatchConversion(
-  paths: string[],
+  files: BatchConvertTarget[],
   targetEncoding: string,
   withBom: boolean,
   lineEnding: string,
 ): Promise<BatchConvertResult[]> {
   return invoke<BatchConvertResult[]>("execute_batch_conversion", {
-    paths,
+    files,
     targetEncoding,
     withBom,
     lineEnding,

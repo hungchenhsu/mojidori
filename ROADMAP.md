@@ -492,6 +492,11 @@ Three independent reviews of the Rust core and the main frontend modules.
   per-extension encoding, and Replace in Files copies the bytes around a
   match instead of encoding them again. Find in Files now looks at the first
   8 KB for a NUL byte, up from 1 KB.
+- [x] Folder operations (#416): one folder walk for all three
+  (`folderwalk.rs`); a search stops when a newer one starts, the query
+  changes, or the panel closes; Batch Conversion skips and lists files that
+  changed after the scan; Find in Files searches four files at a time (about
+  twice as fast on 2,848 files, measured on a busy machine).
 
 ## Explicit non-goals
 
