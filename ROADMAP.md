@@ -476,6 +476,11 @@ Three independent reviews of the Rust core and the main frontend modules.
   minimized or hidden, and with an open/save dialog showing; and a failed
   backup (config folder made read-only): the dialog appears once, and
   cancelling it keeps the app open.
+- [x] Folder-wide operations leave alone what they shouldn't touch: files
+  with a NUL byte near the start are skipped, Batch Conversion honors the
+  per-extension encoding, and Replace in Files copies the bytes around a
+  match instead of encoding them again. Find in Files now looks at the first
+  8 KB for a NUL byte, up from 1 KB.
 
 ## Explicit non-goals
 
