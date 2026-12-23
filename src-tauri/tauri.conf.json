@@ -10,7 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "withGlobalTauri": true,
+    "withGlobalTauri": false,
     "windows": [
       {
         "title": "Mojidori",
@@ -25,7 +25,10 @@
         "style-src": ["'self'", "'unsafe-inline'"],
         "img-src": ["'self'", "data:"],
         "connect-src": ["ipc:", "http://ipc.localhost"],
-        "object-src": ["'none'"]
+        "object-src": ["'none'"],
+        "base-uri": ["'none'"],
+        "form-action": ["'none'"],
+        "frame-ancestors": ["'none'"]
       },
       "devCsp": {
         "default-src": ["'self'"],
@@ -33,7 +36,10 @@
         "style-src": ["'self'", "'unsafe-inline'"],
         "img-src": ["'self'", "data:"],
         "connect-src": ["'self'", "ipc:", "http://ipc.localhost", "ws://localhost:1420"],
-        "object-src": ["'none'"]
+        "object-src": ["'none'"],
+        "base-uri": ["'none'"],
+        "form-action": ["'none'"],
+        "frame-ancestors": ["'none'"]
       }
     }
   },
