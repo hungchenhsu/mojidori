@@ -31,7 +31,8 @@
 //   node scripts/updater-feed.mjs should-publish <current.json> <candidate.json>
 //     <current.json> may be a missing path (no feed yet). Exits 0 when the
 //     candidate should be published, 10 when it should be skipped, and 1 on
-//     an invalid candidate. The reason is printed either way.
+//     an invalid candidate, which includes one that installed apps would
+//     refuse because of its signatures. The reason is printed either way.
 
 import { existsSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -148,6 +149,33 @@ export function decidePublish(current, candidate) {
   return { publish: false, reason: "same version, not a later build" };
 }
 
+/**
+ * Why installed apps would refuse this feed, or null. They only accept an
+ * update whose signature names its version (`requireSignedVersion` in
+ * tauri.conf.json), and one platform without it is reason enough not to
+ * publish.
+ * @param {any} feed parsed latest.json
+ * @returns {string | null}
+ */
+export function signatureProblem(feed) {
+  const platforms = Object.entries(feed.platforms ?? {});
+  if (platforms.length === 0) return "latest.json lists no platforms";
+  const version = String(feed.version).trim().replace(/^v/, "");
+  for (const [name, platform] of platforms) {
+    // A minisign file in base64. Fields of its comment are tab-separated.
+    const lines = Buffer.from(String(platform?.signature), "base64")
+      .toString()
+      .split(/\r?\n/);
+    const prefix = "trusted comment: ";
+    const comment = lines.find((line) => line.startsWith(prefix)) ?? prefix;
+    const fields = comment.slice(prefix.length).split("\t");
+    if (!fields.includes(`version:${version}`)) {
+      return `the signature for ${name} does not name version ${version}`;
+    }
+  }
+  return null;
+}
+
 function readJson(path) {
   return JSON.parse(readFileSync(path, "utf8"));
 }
@@ -169,7 +197,10 @@ function main(argv) {
         current = null;
       }
     }
-    const { publish, reason } = decidePublish(current, readJson(rest[1]));
+    const candidate = readJson(rest[1]);
+    const { publish, reason } = decidePublish(current, candidate);
+    const problem = publish ? signatureProblem(candidate) : null;
+    if (problem !== null) throw new Error(problem);
     console.log(`${publish ? "publish" : "skip"}: ${reason}`);
     return publish ? 0 : EXIT_SKIP;
   }

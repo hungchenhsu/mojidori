@@ -130,12 +130,13 @@ jobs:
           # Generates and uploads latest.json + per-bundle .sig files so
           # src/updater.ts's endpoint (tauri.conf.json) has something to
           # find once this release is published.
-          uploadUpdaterJson: true
+          includeUpdaterJson: true
           args: ${{ matrix.args }}
 
       # The app refuses an update whose signature doesn't name its version
       # (requireSignedVersion in tauri.conf.json), so a release without it
-      # could never be installed as an update. Discard the draft then.
+      # could never be installed as an update. Discard the draft then;
+      # updater-json.yml would refuse to announce it.
       - name: Check that update signatures name the version
         shell: bash
         run: |
