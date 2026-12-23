@@ -1860,6 +1860,12 @@ async function reevaluateReload(doc: Doc): Promise<void> {
 /** Shared state mutation once a freshly-opened `opened` has been decided
  *  as safe to apply — reloadFromDisk's entire pre-#124 body, unchanged. */
 function applyOpenedForReload(doc: Doc, opened: OpenedDocument): void {
+  const isActive = tabs.activeId === doc.id;
+  const current = isActive ? editor.snapshot() : doc.buffer;
+  // Rewritten with the same text (a checkout, a formatter with nothing to
+  // do): the buffer is already right, and keeping it keeps undo and scroll.
+  const windowed = doc.truncated || opened.truncated;
+  const sameText = !windowed && contentOf(current) === opened.content;
   doc.encoding = opened.encoding;
   doc.withBom = opened.hadBom;
   doc.lineEnding = opened.lineEnding;
@@ -1928,9 +1934,21 @@ function applyOpenedForReload(doc: Doc, opened: OpenedDocument): void {
   // request start right away.
   doc.chunkGeneration += 1;
   doc.chunkLoadInFlight = false;
-  doc.buffer = editor.newBuffer(opened.content, opened.truncated);
-  if (tabs.activeId === doc.id) showActive();
-  else tabs.render();
+  if (sameText) {
+    doc.buffer = current;
+  } else {
+    // A large-file window starts over at the top of the file.
+    const cursor = windowed ? 0 : cursorOf(current);
+    doc.buffer = editor.newBuffer(opened.content, opened.truncated, cursor);
+  }
+  if (isActive && sameText) {
+    updateStatusBar(doc);
+    updateWindowTitle();
+  } else if (isActive) {
+    showActive();
+    editor.revealCursor();
+  }
+  tabs.render();
 }
 
 /** fetchStableFingerprint's result: a record/current pair verified
@@ -1982,6 +2000,24 @@ async function fetchStableFingerprint(
 async function handleExternalChange(path: string): Promise<void> {
   const doc = tabs.docs.find((d) => d.path === path);
   if (!doc) return;
+  // The watcher also reports changes that leave the content alone: tags,
+  // extended attributes, permissions, and on some systems just reading the
+  // file. Reloading for those would throw away the cursor, scroll position
+  // and undo history. Skipped while a save or reload is running: the check
+  // below defers, and compares again afterwards.
+  if (!mustDefer({ inFlight: doc.saveReloadInFlight })) {
+    const guard = captureIdentity(doc);
+    const current = await documentFingerprint(path).catch(() => null);
+    if (validateIdentity(guard, doc, tabs.docs.includes(doc)) === "closed") return;
+    if (doc.path !== path) return;
+    if (current !== null && fingerprintsEqual(current, doc.fingerprint)) {
+      if (doc.missingOnDisk) {
+        doc.missingOnDisk = false;
+        if (tabs.activeId === doc.id) updateStatusBar(doc);
+      }
+      return;
+    }
+  }
   // Issue #302 review, sixth round: a save or reload already in flight for
   // this doc means recentSaves and disk can't be treated as describing a
   // single consistent instant right now, full stop — no comparison this
