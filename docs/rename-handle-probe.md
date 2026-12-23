@@ -56,7 +56,22 @@ These observations cover local test filesystems only. They do not establish
 network-share support, cross-volume move tracking, Windows symlink behavior,
 permission-change behavior, or every filesystem's ID/API support.
 
-## Remaining production design
+## What was built (2026-12-23)
+
+`src-tauri/src/renames.rs` uses a short-lived query instead of a retained
+handle. The watcher remembers which file each watched path stands for (volume,
+file index, creation date). When the path is gone, the same folder is searched
+for that file, twice, 700 ms apart. The tab follows only if exactly one name
+leads to it and that name doesn't look like a backup of the old one.
+
+It gives up, and the file counts as removed, when it was moved to another
+folder, when a parent folder was renamed, when the file had more than one name
+(hard links), and on file systems that report no index or creation date. A
+second name made while the tab is open may go unnoticed; if the first one is
+then removed, that is a rename in two steps, and the tab follows. Symlinks are never followed. After following, the
+fingerprint check before saving still applies.
+
+## Design notes from before that
 
 The retained-handle experiment is rejected as a general cross-platform fix.
 Its successful cases prove only a limited path-discovery primitive. A correct

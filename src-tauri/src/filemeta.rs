@@ -52,7 +52,7 @@ fn has_other_names(target: &Path) -> bool {
     }
     #[cfg(windows)]
     {
-        windows::link_count(target).is_some_and(|links| links > 1)
+        windows::information(target).is_some_and(|info| info.links > 1)
     }
     #[cfg(not(any(unix, windows)))]
     {
@@ -62,26 +62,36 @@ fn has_other_names(target: &Path) -> bool {
 }
 
 #[cfg(windows)]
-mod windows {
+pub(crate) mod windows {
     use std::ffi::c_void;
     use std::os::windows::io::AsRawHandle;
 
-    /// `BY_HANDLE_FILE_INFORMATION`: thirteen `DWORD`s, of which one matters.
+    /// `BY_HANDLE_FILE_INFORMATION` consists of thirteen `DWORD`s.
     const FIELDS: usize = 13;
-    const NUMBER_OF_LINKS: usize = 10;
+
+    pub struct Information {
+        pub volume: u32,
+        pub links: u32,
+        /// Identifies the file on its volume.
+        pub index: u64,
+    }
 
     #[link(name = "kernel32")]
     extern "system" {
         fn GetFileInformationByHandle(file: *mut c_void, information: *mut [u32; FIELDS]) -> i32;
     }
 
-    pub fn link_count(path: &std::path::Path) -> Option<u32> {
+    pub fn information(path: &std::path::Path) -> Option<Information> {
         let file = std::fs::File::open(path).ok()?;
         let mut information = [0; FIELDS];
         // SAFETY: the handle stays open for the call, and the array has the
         // size and alignment of the structure.
         let ok = unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut information) };
-        (ok != 0).then_some(information[NUMBER_OF_LINKS])
+        (ok != 0).then(|| Information {
+            volume: information[7],
+            links: information[10],
+            index: u64::from(information[11]) << 32 | u64::from(information[12]),
+        })
     }
 }
 

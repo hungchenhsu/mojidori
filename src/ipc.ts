@@ -892,6 +892,12 @@ export function executeReplaceInFolder(
   });
 }
 
+/** The new path of a watched file that another program renamed within its
+ *  folder; null if it is still there, was removed, or can't be told. */
+export function renamedTo(path: string): Promise<string | null> {
+  return invoke<string | null>("renamed_to", { path });
+}
+
 export function unwatchFile(path: string): Promise<void> {
   return invoke<void>("unwatch_file", { path });
 }

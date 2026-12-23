@@ -31,6 +31,7 @@ mod pending_writes;
 mod prefs;
 mod quit;
 mod recent;
+mod renames;
 mod replaceinfiles;
 mod search;
 mod session;
@@ -1616,6 +1617,7 @@ pub fn run() {
             lineindex::build_line_index,
             lineindex::locate_line_offset,
             watcher::watch_file,
+            watcher::renamed_to,
             watcher::unwatch_file,
             recent::load_recent_files,
             recent::add_recent_file,

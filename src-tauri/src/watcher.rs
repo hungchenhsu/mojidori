@@ -19,6 +19,7 @@
 //! pinned to the target it resolved to when watched (as does notify's own
 //! FSEvents registration).
 
+use crate::renames;
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -28,9 +29,13 @@ use tauri::{AppHandle, Emitter, Runtime, State};
 /// Canonical form of a path -> the path strings the frontend watched it as.
 type Aliases = HashMap<PathBuf, Vec<String>>;
 
+/// Watched path, as the frontend spells it -> the file it last stood for.
+type Identities = HashMap<String, Option<renames::Identity>>;
+
 pub struct WatcherState {
     watcher: Mutex<RecommendedWatcher>,
     aliases: Arc<Mutex<Aliases>>,
+    identities: Arc<Mutex<Identities>>,
 }
 
 /// The key a path is recorded and looked up under: the fully canonical
@@ -87,6 +92,8 @@ fn remove_alias(aliases: &mut Aliases, path: &str) {
 pub fn init<R: Runtime>(app: AppHandle<R>) -> notify::Result<WatcherState> {
     let aliases: Arc<Mutex<Aliases>> = Arc::default();
     let callback_aliases = Arc::clone(&aliases);
+    let identities: Arc<Mutex<Identities>> = Arc::default();
+    let callback_identities = Arc::clone(&identities);
     let watcher = notify::recommended_watcher(move |result: notify::Result<Event>| {
         let Ok(event) = result else { return };
         if !matches!(
@@ -102,6 +109,7 @@ pub fn init<R: Runtime>(app: AppHandle<R>) -> notify::Result<WatcherState> {
                 report_paths(&aliases, path, &mut paths);
             }
         }
+        update_identities(&callback_identities, &paths);
         if !paths.is_empty() {
             let _ = app.emit("mojidori://file-changed", paths);
         }
@@ -109,7 +117,35 @@ pub fn init<R: Runtime>(app: AppHandle<R>) -> notify::Result<WatcherState> {
     Ok(WatcherState {
         watcher: Mutex::new(watcher),
         aliases,
+        identities,
     })
+}
+
+/// Saving replaces the file, so a path that still exists may stand for
+/// another one now. For one that is gone, the last known file is kept.
+fn update_identities(identities: &Mutex<Identities>, paths: &[String]) {
+    for path in paths {
+        if !identities.lock().unwrap().contains_key(path) {
+            continue;
+        }
+        // Without the lock, because a network drive may take its time.
+        let identity = renames::identify(Path::new(path));
+        if identity.is_none() && std::fs::symlink_metadata(path).is_err() {
+            continue;
+        }
+        if let Some(known) = identities.lock().unwrap().get_mut(path) {
+            *known = identity;
+        }
+    }
+}
+
+/// The new path of a watched file that was renamed within its folder, or
+/// None if it is still there, was removed, or can't be told for sure.
+#[tauri::command(async)]
+pub fn renamed_to(state: State<WatcherState>, path: String) -> Option<String> {
+    let identity = (*state.identities.lock().unwrap().get(&path)?)?;
+    let new = renames::find(Path::new(&path), identity)?;
+    new.into_os_string().into_string().ok()
 }
 
 #[tauri::command]
@@ -123,6 +159,9 @@ pub fn watch_file(state: State<WatcherState>, path: String) -> Result<(), String
         .map_err(|e| format!("Cannot watch {path}: {e}"));
     if result.is_err() {
         remove_alias(&mut state.aliases.lock().unwrap(), &path);
+    } else {
+        let identity = renames::identify(Path::new(&path));
+        state.identities.lock().unwrap().insert(path, identity);
     }
     result
 }
@@ -130,6 +169,7 @@ pub fn watch_file(state: State<WatcherState>, path: String) -> Result<(), String
 #[tauri::command]
 pub fn unwatch_file(state: State<WatcherState>, path: String) {
     remove_alias(&mut state.aliases.lock().unwrap(), &path);
+    state.identities.lock().unwrap().remove(&path);
     // Tolerant by design: unwatching a path that is not watched is a no-op.
     let _ = state.watcher.lock().unwrap().unwatch(Path::new(&path));
 }
@@ -138,6 +178,42 @@ pub fn unwatch_file(state: State<WatcherState>, path: String) {
 mod tests {
     use super::*;
     use crate::testutil::temp_path;
+
+    #[test]
+    fn identities_follow_a_save_but_survive_a_rename() {
+        let dir = temp_path("watcher-identities");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("a.txt");
+        std::fs::write(&file, "x").unwrap();
+        let path = file.to_string_lossy().into_owned();
+        let identities = Mutex::new(Identities::new());
+        let known = |path: &String| identities.lock().unwrap()[path];
+        identities
+            .lock()
+            .unwrap()
+            .insert(path.clone(), renames::identify(&file));
+
+        crate::atomic_write(&file, b"saved").unwrap();
+        update_identities(&identities, &[path.clone(), "/unwatched".into()]);
+        assert_eq!(identities.lock().unwrap().len(), 1);
+        assert!(known(&path).is_some());
+        assert_eq!(known(&path), renames::identify(&file));
+
+        // A second name, later removed, must not count as a rename.
+        let other = dir.join("other.txt");
+        std::fs::hard_link(&file, &other).unwrap();
+        update_identities(&identities, std::slice::from_ref(&path));
+        assert_eq!(known(&path), None);
+        std::fs::remove_file(&other).unwrap();
+        update_identities(&identities, std::slice::from_ref(&path));
+
+        let new = dir.join("b.txt");
+        std::fs::rename(&file, &new).unwrap();
+        update_identities(&identities, std::slice::from_ref(&path));
+        assert_eq!(renames::find(&file, known(&path).unwrap()), Some(new));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     fn reported(aliases: &Aliases, event_path: &Path) -> Vec<String> {
         let mut out = Vec::new();

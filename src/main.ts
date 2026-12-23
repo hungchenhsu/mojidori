@@ -70,6 +70,7 @@ import {
   quitAnswered,
   waitForWrites,
   lineEndingDistribution,
+  renamedTo,
   resumeFingerprint,
   saveObstacle,
   type SessionData,
@@ -107,6 +108,7 @@ import {
   storedBaseline,
 } from "./restoredbaseline";
 import { commonLineEnding, showMixedLineEndingChoice } from "./mixedeol";
+import { confirmRename } from "./renamefollow";
 import { showStaleFileConfirm } from "./stalefile";
 import { commandForKey } from "./shortcuts";
 import { showDetectionCard } from "./detectcard";
@@ -1543,7 +1545,7 @@ async function drainLock(doc: Doc): Promise<void> {
   if (step.kind === "done") return;
   if (step.kind === "reload") {
     doc.pendingReload = false;
-    await withLock(doc, "reload", () => reevaluateReload(doc));
+    await withLock(doc, "reload", () => reevaluateChange(doc));
     return;
   }
   const resolvers = pendingSaveResolvers.get(doc.id) ?? [];
@@ -1611,7 +1613,7 @@ async function drainLock(doc: Doc): Promise<void> {
  * (issue #124) rather than racing it — see savemutex.ts's module comment
  * for what that race used to do to the hot-exit backup and doc.fingerprint.
  * The deferred request isn't dropped: withLock's finally drains it once
- * the lock frees up, via reevaluateReload below.
+ * the lock frees up, via reevaluateChange below.
  */
 async function reloadFromDisk(doc: Doc): Promise<void> {
   if (!doc.path) return;
@@ -1871,6 +1873,18 @@ async function reevaluateReload(doc: Doc): Promise<void> {
   }
 }
 
+/** A change was reported while something else held the lock. It may have
+ *  been a rename, and nothing reports that again. */
+async function reevaluateChange(doc: Doc): Promise<void> {
+  const { path } = doc;
+  const renamed = path === null ? null : await confirmRename(path, renamedTo);
+  if (!tabs.docs.includes(doc)) return;
+  if (path !== null && renamed !== null && !tabs.findByPath(renamed)) {
+    followRename(doc, path, renamed);
+  }
+  await reevaluateReload(doc);
+}
+
 /** Shared state mutation once a freshly-opened `opened` has been decided
  *  as safe to apply — reloadFromDisk's entire pre-#124 body, unchanged. */
 function applyOpenedForReload(doc: Doc, opened: OpenedDocument): void {
@@ -2016,6 +2030,25 @@ function markBackOnDisk(doc: Doc): void {
   if (tabs.activeId === doc.id) updateStatusBar(doc);
 }
 
+/** Another program renamed the file of `doc` within its folder. */
+function followRename(doc: Doc, from: string, to: string): void {
+  void unwatchFile(from).catch(() => {});
+  void watchFile(to).catch(() => {});
+  doc.path = to;
+  doc.title = basename(to);
+  doc.missingOnDisk = false;
+  tabs.render();
+  if (tabs.activeId === doc.id) {
+    updateStatusBar(doc);
+    updateWindowTitle();
+    if (!doc.truncated) {
+      void editor.setLanguage(doc.title, () => tabs.activeId === doc.id);
+    }
+  }
+  rememberRecent(to);
+  persistSession();
+}
+
 async function handleExternalChange(path: string): Promise<void> {
   const doc = tabs.docs.find((d) => d.path === path);
   if (!doc) return;
@@ -2050,11 +2083,32 @@ async function handleExternalChange(path: string): Promise<void> {
   // than special-case that here, defer through the exact same mechanism
   // reloadFromDisk itself already uses for "something else holds the
   // lock" (savemutex.ts's mustDefer + doc.pendingReload + drainLock): once
-  // whatever's in flight actually finishes, reevaluateReload's own guarded
+  // whatever's in flight actually finishes, reevaluateChange's own guarded
   // fetch decides for real against doc.fingerprint fully settled by then
   // — never against a mid-flight snapshot, so it can't repeat this race.
   if (mustDefer({ inFlight: doc.saveReloadInFlight })) {
     doc.pendingReload = true;
+    return;
+  }
+  const renamed = await confirmRename(path, renamedTo);
+  // A rename is reported several times, and the first one is enough.
+  if (!tabs.docs.includes(doc) || doc.path !== path) return;
+  if (mustDefer({ inFlight: doc.saveReloadInFlight })) {
+    doc.pendingReload = true;
+    return;
+  }
+  if (renamed !== null && !tabs.findByPath(renamed)) {
+    followRename(doc, path, renamed);
+    // It may have been edited as well. If not, asking to reload would only
+    // put unsaved text at risk.
+    const fingerprint = await documentFingerprint(renamed).catch(() => null);
+    if (
+      fingerprint === null ||
+      !doc.fingerprint ||
+      !fingerprintsEqual(doc.fingerprint, fingerprint)
+    ) {
+      await handleExternalChange(renamed);
+    }
     return;
   }
   const now = Date.now();
