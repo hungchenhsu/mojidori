@@ -4,8 +4,8 @@
 // canonicalize byte sequences the user never touched even though nothing is
 // malformed or unmappable — see src-tauri/src/encoding.rs's module doc and
 // src-tauri/src/bytedrift.rs's `detect_byte_drift`, which this gate calls
-// into (ipc.ts's `checkByteDrift`) at most once per document per session,
-// right before its first save.
+// into (ipc.ts's `checkByteDrift`) right before a document's first save,
+// and again for each later one until the user has agreed.
 //
 // Pulled out as pure decision functions — main.ts's runSaveFlow is wired
 // directly into the DOM/editor/IPC and isn't unit-testable on its own (see
@@ -55,8 +55,7 @@ export function shouldPromptByteDrift(result: ByteDriftCheckResult): boolean {
 
 /**
  * Runs the whole byte-drift gate for one save attempt: calls
- * `checkByteDrift` at most once per doc per session (guarded by
- * `shouldCheckByteDrift`), and — only when the result actually warrants it
+ * `checkByteDrift` if `shouldCheckByteDrift` says so, and — only when the result actually warrants it
  * (`shouldPromptByteDrift`) — awaits `confirmDialog` and aborts the save on
  * a decline. Resolves `true` when the save should proceed, `false` when the
  * user declined the drift dialog.
@@ -70,10 +69,11 @@ export function shouldPromptByteDrift(result: ByteDriftCheckResult): boolean {
  * fingerprint-staleness guarantees, not a correctness check, so an IO
  * hiccup must not block the save — but deliberately does NOT spend
  * `doc.byteDriftChecked` (critic-review P3 on this feature's first
- * version, which flipped the flag before the await): the one-per-session
- * ask is only consumed by a check that actually ran to a verdict, so a
- * transient failure is retried on the next save instead of silencing the
- * dialog for the rest of the session.
+ * version, which flipped the flag before the await): the flag is
+ * only set by a check that actually ran to a verdict, so a transient
+ * failure is retried on the next save instead of silencing the dialog for
+ * the rest of the session. Declining doesn't spend it either:
+ * the next save would otherwise go ahead without asking.
  */
 export async function runByteDriftGate(
   doc: { byteDriftChecked: boolean },
@@ -87,7 +87,7 @@ export async function runByteDriftGate(
   } catch {
     return true;
   }
-  doc.byteDriftChecked = true;
-  if (!shouldPromptByteDrift(result)) return true;
-  return confirmDialog();
+  const proceed = !shouldPromptByteDrift(result) || (await confirmDialog());
+  if (proceed) doc.byteDriftChecked = true;
+  return proceed;
 }

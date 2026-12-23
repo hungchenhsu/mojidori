@@ -56,18 +56,20 @@ fn remove_backup(dir: &Path, name: &str) {
 /// List every backup file name in `dir` that passes [`valid_name`],
 /// skipping subdirectories. Returns an empty `Vec` (not an error) when
 /// `dir` does not exist yet — that just means nothing has been backed up.
+/// Any other failure is an error, because backups may exist (issue #413).
 /// Used to recover backups the session index no longer references, e.g.
 /// when `session.json` is missing or corrupt (issue #62).
-fn list_backup_names(dir: &Path) -> Vec<String> {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return Vec::new();
+fn list_backup_names(dir: &Path) -> std::io::Result<Vec<String>> {
+    let entries = match std::fs::read_dir(dir) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        entries => entries?.collect::<Result<Vec<_>, _>>()?,
     };
-    entries
-        .flatten()
+    Ok(entries
+        .into_iter()
         .filter(|entry| entry.file_type().is_ok_and(|t| t.is_file()))
         .filter_map(|entry| entry.file_name().into_string().ok())
         .filter(|name| valid_name(name))
-        .collect()
+        .collect())
 }
 
 #[tauri::command(async)]
@@ -96,11 +98,8 @@ pub fn delete_backup<R: Runtime>(app: AppHandle<R>, name: String) {
 /// session entry references them. The frontend uses this to find orphaned
 /// backups for recovery (see `src/orphans.ts`).
 #[tauri::command(async)]
-pub fn list_backups<R: Runtime>(app: AppHandle<R>) -> Vec<String> {
-    match backups_dir(&app) {
-        Ok(dir) => list_backup_names(&dir),
-        Err(_) => Vec::new(),
-    }
+pub fn list_backups<R: Runtime>(app: AppHandle<R>) -> Result<Vec<String>, String> {
+    list_backup_names(&backups_dir(&app)?).map_err(|e| format!("Cannot list backups: {e}"))
 }
 
 #[cfg(test)]
@@ -144,7 +143,7 @@ mod tests {
         std::fs::write(dir.join(".hidden"), "c").unwrap();
         std::fs::create_dir_all(dir.join("subdir")).unwrap();
 
-        let mut names = list_backup_names(&dir);
+        let mut names = list_backup_names(&dir).unwrap();
         names.sort();
         assert_eq!(names, vec!["bk-1.txt".to_string(), "bk-2.txt".to_string()]);
 
@@ -155,6 +154,15 @@ mod tests {
     fn list_backup_names_missing_dir_is_empty() {
         let dir = crate::testutil::temp_path("mojidori-backup-list-missing-dir");
         let _ = std::fs::remove_dir_all(&dir);
-        assert!(list_backup_names(&dir).is_empty());
+        assert!(list_backup_names(&dir).unwrap().is_empty());
+    }
+
+    #[test]
+    fn list_backup_names_reports_a_folder_it_cannot_read() {
+        // Not a folder at all: fails the same way on every platform.
+        let path = crate::testutil::temp_path("mojidori-backup-list-not-a-dir");
+        std::fs::write(&path, "x").unwrap();
+        assert!(list_backup_names(&path).is_err());
+        std::fs::remove_file(&path).ok();
     }
 }

@@ -157,9 +157,8 @@ export interface Doc {
   fingerprint: unknown;
   /** Whether check_byte_drift (issue #96 (2/3)) has already run for this
    *  doc's current on-disk baseline — the one-time, informed-consent
-   *  drift dialog is asked at most once per doc per session, not on every
-   *  save (see main.ts's runSaveFlow / src/bytedrift.ts's
-   *  shouldCheckByteDrift). Session-local only, deliberately not part of
+   *  drift dialog isn't asked again once the user has agreed (see
+   *  main.ts's runSaveFlow / src/bytedrift.ts's shouldCheckByteDrift). Session-local only, deliberately not part of
    *  SessionFile/session.rs: re-asking once after an app relaunch is
    *  cheaper than a session-format migration for what is, at most, one
    *  extra native confirm dialog. Reset to false whenever a fresh on-disk
