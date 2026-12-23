@@ -86,6 +86,19 @@ Semantic Versioning compatibility guarantees.
   500-file limit of Replace in Files.
 - Editing the query while Find in Files is searching no longer leaves
   "Searching…" on screen or blocks the next search.
+- Saving keeps a file's Finder tags and comments, access control list
+  (macOS), and creation date (macOS and Windows, where the disk format
+  allows it).
+- A read-only or locked file is no longer replaced on macOS and Linux;
+  saving explains what to do instead. Batch Conversion and Replace in Files
+  skip such files with an error.
+- Saving a file that also exists under another name (a hard link) asks
+  first, because the other name keeps the old content.
+- Saving a file with mixed line endings asks which one to use, instead of
+  silently changing all of them to LF.
+- Files with very long names can be saved.
+- Temporary files left behind by a crash are removed a day later, when
+  something in the same folder is saved.
 - Auto-reload now works for files opened through a symlink, `/tmp`, a
   different letter case, or a decomposed (NFD) name on macOS (#384; found
   while investigating #280).
