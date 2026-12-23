@@ -30,8 +30,9 @@ name: Publish updater feed
 # The guard also means a deliberate rollback (unpublishing a bad release)
 # never moves the feed back on its own. Replacing updater/latest.json by hand
 # only stops further downloads of the bad version: installed apps never go
-# back, and refuse an old build offered under a newer version number, because
-# signatures name the version. To undo a release, build a higher version.
+# back, and those from 0.10.0 on refuse an old build offered under a newer
+# version number, because signatures name the version. To undo a release,
+# build a higher version.
 #
 # If no published release has a latest.json, or the newest one is already
 # what the feed serves (e.g. the triggering release is a manually created

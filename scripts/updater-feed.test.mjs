@@ -52,6 +52,7 @@ describe("signatureProblem", () => {
       signature(),
       signature("version:0.9.1"),
       signature("file:a-version:0.9.0"),
+      signature("version:0.9.1", "version:0.9.0"),
     ]) {
       expect(signatureProblem(withSignature(value))).toMatch(/does not name/);
     }

@@ -169,7 +169,8 @@ export function signatureProblem(feed) {
     const prefix = "trusted comment: ";
     const comment = lines.find((line) => line.startsWith(prefix)) ?? prefix;
     const fields = comment.slice(prefix.length).split("\t");
-    if (!fields.includes(`version:${version}`)) {
+    const named = fields.find((field) => field.startsWith("version:"));
+    if (named !== `version:${version}`) {
       return `the signature for ${name} does not name version ${version}`;
     }
   }
