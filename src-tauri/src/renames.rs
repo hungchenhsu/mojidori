@@ -26,7 +26,11 @@ pub(crate) fn identify(path: &Path) -> Option<Identity> {
     if !meta.is_file() {
         return None;
     }
-    let created = meta.created().ok()?;
+    // macOS reports 1970 for a missing date, and Windows 1601.
+    let created = meta
+        .created()
+        .ok()
+        .filter(|date| *date > SystemTime::UNIX_EPOCH)?;
     let (volume, index) = volume_and_index(path, &meta)?;
     (index != 0).then_some(Identity {
         volume,
@@ -60,9 +64,9 @@ fn volume_and_index(_: &Path, _: &std::fs::Metadata) -> Option<(u64, u64)> {
 fn is_put_aside(old_name: &str, new_name: &str) -> bool {
     (new_name.starts_with('.') && !old_name.starts_with('.'))
         || new_name.starts_with(old_name)
-        || new_name
-            .rsplit_once('.')
-            .is_some_and(|(_, extension)| ["bak", "old", "orig", "tmp"].contains(&extension))
+        || new_name.rsplit_once('.').is_some_and(|(_, extension)| {
+            ["bak", "old", "orig", "tmp"].contains(&extension.to_lowercase().as_str())
+        })
 }
 
 /// Where the file that was at `path` is now, if `path` is gone and exactly
@@ -132,7 +136,7 @@ mod tests {
         let old = dir.join("a.txt");
         std::fs::write(&old, "x").unwrap();
         let identity = identify(&old).unwrap();
-        for name in ["a.txt~", "a.txt.1", ".a.txt", "a.old"] {
+        for name in ["a.txt~", "a.txt.1", ".a.txt", "a.old", "a.BAK"] {
             let new = dir.join(name);
             std::fs::rename(&old, &new).unwrap();
             assert_eq!(find(&old, identity), None, "{name}");
@@ -155,6 +159,20 @@ mod tests {
         std::fs::hard_link(&old, dir.join("b.txt")).unwrap();
         std::fs::rename(&old, dir.join("c.txt")).unwrap();
         assert_eq!(find(&old, identity), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_file_without_a_creation_date_has_no_identity() {
+        use std::os::macos::fs::FileTimesExt;
+        let dir = folder("renames-no-date");
+        let path = dir.join("a.txt");
+        let file = std::fs::File::create(&path).unwrap();
+        assert!(identify(&path).is_some());
+        let times = std::fs::FileTimes::new().set_created(SystemTime::UNIX_EPOCH);
+        file.set_times(times).unwrap();
+        assert_eq!(identify(&path), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
