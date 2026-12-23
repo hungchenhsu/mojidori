@@ -67,7 +67,9 @@ import {
   type PaletteCommand,
   quitAnswered,
   waitForWrites,
+  lineEndingDistribution,
   resumeFingerprint,
+  saveObstacle,
   type SessionData,
   type SessionFile,
 } from "./ipc";
@@ -102,6 +104,7 @@ import {
   losesUndecodedBytes,
   storedBaseline,
 } from "./restoredbaseline";
+import { commonLineEnding, showMixedLineEndingChoice } from "./mixedeol";
 import { showStaleFileConfirm } from "./stalefile";
 import { showDetectionCard } from "./detectcard";
 import { showDocumentInfo } from "./docinfo";
@@ -2396,6 +2399,26 @@ async function runSaveFlow(doc: Doc, saveAs: boolean): Promise<SaveFlowResult> {
   let observedStale = false;
   try {
     // Before anything below edits the buffer, so cancelling changes nothing.
+    // If the question can't be answered, the save itself reports why.
+    const obstacle = await saveObstacle(path).catch(() => null);
+    if (obstacle === "readOnly") {
+      await messageDialog(t("dialog.readOnlySaveMessage", basename(path)), {
+        title: t("dialog.saveFailedTitle"),
+        kind: "warning",
+      });
+      return { written: false, stale: false };
+    }
+    if (obstacle === "hardLink") {
+      const proceed = await confirmDialog(
+        t("dialog.hardLinkSaveMessage", basename(path)),
+        {
+          title: t("dialog.hardLinkSaveTitle"),
+          kind: "warning",
+          okLabel: t("dialog.hardLinkSaveConfirm"),
+        },
+      );
+      if (!proceed) return { written: false, stale: false };
+    }
     if (losesUndecodedBytes({ malformed: doc.malformed, oldPath, path })) {
       const proceed = await confirmDialog(
         t("dialog.malformedSaveMessage", doc.title),
@@ -2406,6 +2429,31 @@ async function runSaveFlow(doc: Doc, saveAs: boolean): Promise<SaveFlowResult> {
         },
       );
       if (!proceed) return { written: false, stale: false };
+    }
+    if (doc.lineEnding === "Mixed") {
+      // Only a hint, and the unsaved text may differ from the file.
+      const common =
+        oldPath === null
+          ? null
+          : await lineEndingDistribution(
+              oldPath,
+              // While saving with another encoding, the file still has this one.
+              doc.speculativeEncoding?.encoding ?? doc.encoding,
+            )
+              .then(commonLineEnding)
+              .catch(() => null);
+      const choice = await showMixedLineEndingChoice(doc.title, common);
+      if (choice === null) return { written: false, stale: false };
+      // Like setLineEnding: still an unsaved change if the save stops later.
+      doc.lineEnding = choice;
+      doc.revision = nextRevision++;
+      doc.dirty = true;
+      tabs.render();
+      if (tabs.activeId === doc.id) {
+        updateWindowTitle();
+        backupFlush.schedule();
+        updateStatusBar(doc);
+      }
     }
     // ROADMAP.md v0.7 Track C "trim trailing whitespace on save"
     // (adversarial-review addition) [danger]: applied as a real editor edit
@@ -2601,8 +2649,6 @@ async function runSaveFlow(doc: Doc, saveAs: boolean): Promise<SaveFlowResult> {
     // dialog; the next explicit Save naturally writes the newer content.
     if (completion.clearDirty) doc.dirty = false;
     if (completion.dropBackup) backups.drop(doc);
-    // Mixed line endings are written out as LF by the core.
-    if (doc.lineEnding === "Mixed") doc.lineEnding = "LF";
     // Issue #328 (third review round): unconditional on the guards above,
     // same as the fingerprint/dirty updates -- the write itself already
     // landed (`result.written` gated everything above this point), so this

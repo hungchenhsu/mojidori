@@ -6,6 +6,7 @@ mod chunk;
 mod comparepreview;
 mod docinfo;
 mod encoding;
+mod filemeta;
 mod fsguard;
 // Fuzz-only content (PRNG, representable-text generators, and the fuzz
 // tests themselves) -- nothing in this module is used outside `cargo
@@ -17,6 +18,7 @@ mod fuzz_roundtrip;
 #[cfg(test)]
 mod fuzz_paging;
 mod hexdump;
+mod leftovers;
 mod linebreak;
 mod lineindex;
 mod menu;
@@ -636,9 +638,24 @@ fn tmp_candidate_path(dir: &std::path::Path, file_name: &str) -> std::path::Path
         .unwrap_or(0);
     let counter = TMP_NAME_COUNTER.fetch_add(1, Ordering::Relaxed);
     dir.join(format!(
-        ".{file_name}.mojidori-tmp-{}-{nanos}-{counter}",
+        ".{}{}{}-{nanos}-{counter}",
+        shorten(file_name, TMP_NAME_DOCUMENT_BYTES),
+        leftovers::MARKER,
         std::process::id()
     ))
+}
+
+/// How much of the document's name goes into the temporary name. File names
+/// end at 255 bytes on most systems, and the rest needs up to 60.
+const TMP_NAME_DOCUMENT_BYTES: usize = 180;
+
+/// The start of `name`, at most `max` bytes and never part of a character.
+fn shorten(name: &str, max: usize) -> &str {
+    let mut end = max.min(name.len());
+    while !name.is_char_boundary(end) {
+        end -= 1;
+    }
+    &name[..end]
 }
 
 /// Open `path` for writing only if it does not already exist:
@@ -933,7 +950,8 @@ fn resolve_symlink_target(path: &std::path::Path) -> std::io::Result<std::path::
 /// including issue #321's ancestor-directory canonicalization, not just
 /// the final component), and split the result into the directory and file
 /// name a same-filesystem temp file for it needs
-/// (`create_tmp_for_target`'s own parameters).
+/// (`create_tmp_for_target`'s own parameters). Fails if the target is
+/// read-only (see `filemeta::ensure_writable`).
 ///
 /// Shared by every guarded, user-document write path in this codebase —
 /// `save_document` here, `batch.rs::commit_conversion`, and
@@ -976,6 +994,7 @@ pub(crate) fn resolve_write_destination(
     path: &std::path::Path,
 ) -> std::io::Result<(std::path::PathBuf, std::path::PathBuf, String)> {
     let write_target = resolve_symlink_target(path)?;
+    filemeta::ensure_writable(&write_target)?;
     let dir = write_target
         .parent()
         .unwrap_or_else(|| std::path::Path::new("."))
@@ -1099,13 +1118,17 @@ pub(crate) fn finish_atomic_commit(
     let result = (|| {
         // Issue #323 (PR #328 second review round): fresh read, not a
         // stale snapshot from when the temp file was created.
-        match std::fs::metadata(target) {
-            Ok(meta) => tmp.set_permissions(meta.permissions())?,
+        let access_list = match std::fs::metadata(target) {
+            Ok(meta) => {
+                tmp.set_permissions(meta.permissions())?;
+                Some(filemeta::carry_over(target, &tmp))
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 // Brand new file: no prior permission model to restore.
+                None
             }
             Err(e) => return Err(e),
-        }
+        };
         tmp.sync_all()?;
         drop(tmp);
         // Issue #324 (PR #328 third review round): stat *after* closing,
@@ -1117,6 +1140,12 @@ pub(crate) fn finish_atomic_commit(
         // content is committed -- a parent-directory sync failure below is
         // a durability-confirmation gap, not a write failure.
         std::fs::rename(&tmp_path, target)?;
+        if let Some(access_list) = access_list {
+            access_list.apply();
+        }
+        if let Some(dir) = target.parent() {
+            leftovers::sweep_once(dir);
+        }
         let durability_warning = target
             .parent()
             .and_then(|parent| sync_parent_dir(parent).err())
@@ -1560,6 +1589,7 @@ pub fn run() {
             docinfo::line_ending_distribution,
             docinfo::document_info_snapshot,
             save_document,
+            filemeta::save_obstacle,
             bytedrift::check_byte_drift,
             session::load_session,
             session::save_session,
@@ -2909,6 +2939,19 @@ mod tests {
         );
 
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_name_close_to_the_length_limit_can_be_saved() {
+        // 83 three-byte characters and ".txt": 253 of 255 bytes.
+        let path = crate::testutil::temp_path("long-name");
+        std::fs::create_dir_all(&path).unwrap();
+        let file = path.join(format!("{}.txt", "\u{6587}".repeat(83)));
+        atomic_write(&file, b"one").unwrap();
+        atomic_write(&file, b"two").unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"two");
+        assert_eq!(std::fs::read_dir(&path).unwrap().count(), 1);
+        let _ = std::fs::remove_dir_all(&path);
     }
 
     /// Regression test for issue #305's second follow-up review:

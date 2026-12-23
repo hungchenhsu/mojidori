@@ -426,6 +426,15 @@ export function saveDocument(args: {
   return invoke<SaveResult>("save_document", args);
 }
 
+/** Why saving to this path needs a word with the user first: the file is
+ *  read-only (saving would fail), or it also exists under another name,
+ *  which would keep the old content. */
+export function saveObstacle(
+  path: string,
+): Promise<"readOnly" | "hardLink" | null> {
+  return invoke("save_obstacle", { path });
+}
+
 export interface ByteDriftReport {
   /** True when saving right now would silently canonicalize a non-injective
    *  legacy byte sequence (issue #96) -- always `false` when `skipped` is
