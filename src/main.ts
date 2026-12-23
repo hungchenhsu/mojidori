@@ -94,6 +94,7 @@ import { lookupExtensionEncoding } from "./extensionEncodings";
 import { pushBack, pushFront } from "./chunkwindow";
 import { showCloseConfirm } from "./confirm";
 import { showLossySaveConfirm } from "./lossysave";
+import { isUnchangedOnDisk, planReload } from "./reloaddecision";
 import { showStaleFileConfirm } from "./stalefile";
 import { showDetectionCard } from "./detectcard";
 import { showDocumentInfo } from "./docinfo";
@@ -1862,10 +1863,12 @@ async function reevaluateReload(doc: Doc): Promise<void> {
 function applyOpenedForReload(doc: Doc, opened: OpenedDocument): void {
   const isActive = tabs.activeId === doc.id;
   const current = isActive ? editor.snapshot() : doc.buffer;
-  // Rewritten with the same text (a checkout, a formatter with nothing to
-  // do): the buffer is already right, and keeping it keeps undo and scroll.
-  const windowed = doc.truncated || opened.truncated;
-  const sameText = !windowed && contentOf(current) === opened.content;
+  const plan = planReload({
+    windowed: doc.truncated || opened.truncated,
+    oldText: contentOf(current),
+    newText: opened.content,
+    cursor: cursorOf(current),
+  });
   doc.encoding = opened.encoding;
   doc.withBom = opened.hadBom;
   doc.lineEnding = opened.lineEnding;
@@ -1934,14 +1937,10 @@ function applyOpenedForReload(doc: Doc, opened: OpenedDocument): void {
   // request start right away.
   doc.chunkGeneration += 1;
   doc.chunkLoadInFlight = false;
-  if (sameText) {
-    doc.buffer = current;
-  } else {
-    // A large-file window starts over at the top of the file.
-    const cursor = windowed ? 0 : cursorOf(current);
-    doc.buffer = editor.newBuffer(opened.content, opened.truncated, cursor);
-  }
-  if (isActive && sameText) {
+  doc.buffer = plan.keepBuffer
+    ? current
+    : editor.newBuffer(opened.content, opened.truncated, plan.cursor);
+  if (isActive && plan.keepBuffer) {
     updateStatusBar(doc);
     updateWindowTitle();
   } else if (isActive) {
@@ -2000,17 +1999,24 @@ async function fetchStableFingerprint(
 async function handleExternalChange(path: string): Promise<void> {
   const doc = tabs.docs.find((d) => d.path === path);
   if (!doc) return;
-  // The watcher also reports changes that leave the content alone: tags,
-  // extended attributes, permissions, and on some systems just reading the
-  // file. Reloading for those would throw away the cursor, scroll position
-  // and undo history. Skipped while a save or reload is running: the check
-  // below defers, and compares again afterwards.
-  if (!mustDefer({ inFlight: doc.saveReloadInFlight })) {
+  // Skipped for a clean tab, which is read again anyway, and while a save or
+  // reload is running: the check below defers, and compares afterwards.
+  if (
+    (doc.dirty || doc.truncated) &&
+    !mustDefer({ inFlight: doc.saveReloadInFlight })
+  ) {
     const guard = captureIdentity(doc);
     const current = await documentFingerprint(path).catch(() => null);
     if (validateIdentity(guard, doc, tabs.docs.includes(doc)) === "closed") return;
     if (doc.path !== path) return;
-    if (current !== null && fingerprintsEqual(current, doc.fingerprint)) {
+    if (
+      isUnchangedOnDisk({
+        dirty: doc.dirty,
+        truncated: doc.truncated,
+        current,
+        known: doc.fingerprint,
+      })
+    ) {
       if (doc.missingOnDisk) {
         doc.missingOnDisk = false;
         if (tabs.activeId === doc.id) updateStatusBar(doc);
