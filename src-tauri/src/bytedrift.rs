@@ -15,8 +15,8 @@
 //! open would cost every document, including the overwhelming majority that
 //! will never hit this, on the one hot path this project's "Instant" pillar
 //! (ARCHITECTURE.md) cares most about. `check_byte_drift` below is instead
-//! an independent, on-demand Tauri command the frontend calls at most once
-//! per document per session, right before its first save (main.ts's
+//! an independent, on-demand Tauri command the frontend calls right before a
+//! document's first save, and again only if the user declined (main.ts's
 //! `runSaveFlow`, gated by `Doc.byteDriftChecked` -- see `src/bytedrift.ts`
 //! for the frontend half of this gate).
 //!
@@ -165,8 +165,8 @@ pub fn detect_byte_drift(
     })
 }
 
-/// IPC entry point (src/ipc.ts's `checkByteDrift`), called at most once per
-/// document per session, right before its first save -- see the module doc.
+/// IPC entry point (src/ipc.ts's `checkByteDrift`), called right before
+/// a document's first save -- see the module doc.
 #[tauri::command(async)]
 pub fn check_byte_drift(
     path: String,
