@@ -75,6 +75,10 @@ Semantic Versioning compatibility guarantees.
   unreadable bytes would be replaced for good.
 - After a relaunch, saving a restored tab notices that another program
   changed or removed the file meanwhile, instead of overwriting it.
+- Replace in Large File no longer stops because of characters in parts of
+  the file that it doesn't change.
+- Mojibake repair no longer offers a wrong repair for text made of single
+  letters and separators, such as an Arabic list of letters (#338).
 - Opening the same file twice in quick succession no longer creates two
   tabs.
 - Batch Conversion and Replace in Files no longer rewrite binary files that

@@ -100,9 +100,8 @@
 //! chardetng auto-detection even though the frontend's own encoding
 //! picker never offers it, and it always takes the full re-encode path.
 //! The reason is subtle enough to spell out: conditions 1–3 above are
-//! *text-level and decoder-level* guarantees, and even keeping the
-//! shared encoder running every round (see the next paragraph) cannot
-//! make passthrough safe for it. A passed-through chunk's raw bytes
+//! *text-level and decoder-level* guarantees, and even running the shared
+//! encoder every round could not make passthrough safe for it. A passed-through chunk's raw bytes
 //! carry their own trailing shift state, while the shared encoder's
 //! state after encoding that same chunk's *text* is whatever its own
 //! (discarded) output ended in — and the two can diverge: e.g. a raw
@@ -118,14 +117,10 @@
 //! `iso_2022_jp_is_excluded_from_passthrough_keeping_content_correct`,
 //! the red-to-green regression built on exactly that construction.
 //!
-//! Every chunk is still *decoded* and *encoded* exactly as before,
-//! regardless of the passthrough decision — only which byte buffer
-//! actually gets written to `tmp` differs, and the encoder's return value
-//! is still checked for `had_unmappable` every round. For the stateless
-//! encodings passthrough actually applies to, the encoder state argument
-//! is moot by definition; keeping the encode call unconditional anyway
-//! preserves the unmappable-abort safety net's every-round coverage and
-//! keeps the loop's shape identical on both paths.
+//! A passed-through chunk isn't encoded at all. For a stateless encoding
+//! that loses nothing, and encoding it would make characters that decode but
+//! don't encode (such as Shift_JIS user-defined characters) abort the whole
+//! operation although their bytes are kept (issue #418).
 //!
 //! Scope, deliberately: this is chunk-granularity preservation, not
 //! match-granularity. A chunk that contains an actual match is still
@@ -513,23 +508,18 @@ fn run_replace_loop(
             && carry_in_was_empty
             && chunk_is_decode_self_sufficient(enc, &buf[..n], &decoded_text);
 
-        // Always encode — even when the output is about to be discarded
-        // in favor of the raw bytes below — to keep the encoder's own
-        // internal state (and the unmappable safety net) covering every
-        // round unconditionally; see the module doc comment.
-        let (out_bytes, had_unmappable) = encode_chunk(&mut encoder, &pass.out, is_last);
-        if had_unmappable {
-            return Err(format!(
-                "content does not re-encode cleanly as {}; aborted, file untouched",
-                enc.name()
-            ));
-        }
-
         if eligible_for_passthrough {
             tmp.write_all(&buf[..n])
                 .map_err(|e| format!("Failed to write temp file: {e}"))?;
             bytes_written += n as u64;
         } else {
+            let (out_bytes, had_unmappable) = encode_chunk(&mut encoder, &pass.out, is_last);
+            if had_unmappable {
+                return Err(format!(
+                    "content does not re-encode cleanly as {}; aborted, file untouched",
+                    enc.name()
+                ));
+            }
             if pass.count == 0 {
                 unmatched_region_reencoded = true;
             }
@@ -1735,6 +1725,44 @@ mod tests {
     /// involvement (see the module doc comment). Match-level (rather than
     /// chunk-level) byte preservation is explicitly left as future work
     /// (issue #96).
+    #[test]
+    fn decode_only_characters_in_an_unmatched_chunk_are_kept() {
+        let dir = fixture_dir("shift-jis-user-defined");
+        let file = dir.join("doc.txt");
+        // 0xF040 decodes to U+E000, which has no way back.
+        let mut bytes = b"\xF0\x40 filler\n".to_vec();
+        assert!(
+            crate::encoding::encode("\u{E000}", "Shift_JIS", false)
+                .unwrap()
+                .1
+        );
+        bytes.resize(CHUNK_BYTES, b'x');
+        bytes.extend_from_slice(b"needle");
+        std::fs::write(&file, &bytes).unwrap();
+        let replace = |file: &std::path::Path| {
+            stream_replace_in_file(
+                file.to_string_lossy().into_owned(),
+                "needle".to_string(),
+                "thread".to_string(),
+                "Shift_JIS".to_string(),
+                true,
+            )
+        };
+
+        assert_eq!(replace(&file).unwrap().replacements, 1);
+        let mut expected = bytes.clone();
+        expected.truncate(CHUNK_BYTES);
+        expected.extend_from_slice(b"thread");
+        assert!(std::fs::read(&file).unwrap() == expected);
+
+        // In the same chunk as a match, it still stops before writing.
+        let mixed = b"\xF0\x40 needle".to_vec();
+        std::fs::write(&file, &mixed).unwrap();
+        assert!(replace(&file).is_err());
+        assert_eq!(std::fs::read(&file).unwrap(), mixed);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn matching_chunk_still_canonicalizes_non_injective_pair_in_same_chunk() {
         let dir = fixture_dir("big5-same-chunk-canonicalizes");
