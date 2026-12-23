@@ -25,7 +25,7 @@ describe("content security policy", () => {
       (name) => name.endsWith(".ts") && !name.endsWith(".test.ts"),
     );
     for (const path of ["index.html", ...sources.map((name) => `src/${name}`)]) {
-      expect(read(path), path).not.toMatch(/\sstyle=["']|setAttribute\("style"/);
+      expect(read(path), path).not.toMatch(/\sstyle=["']|setAttribute\(["']style["']/);
     }
   });
 });
