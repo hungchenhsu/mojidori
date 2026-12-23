@@ -25,7 +25,8 @@ export interface BackupCoverable {
 
 export interface BackupFlushScheduler<D extends BackupCoverable> {
   /** Debounce a backup of whatever document is active when the timer
-   *  fires. Called on every save-relevant edit; restarts the window. */
+   *  fires. Called on every save-relevant edit; restarts the window, but
+   *  never past `maxWaitMs` from the first edit it covers. */
   schedule(): void;
   /** Cancel the pending timer and flush `doc` with `content` right now if
    *  it needs cover — must run before the editor switches away from
@@ -40,27 +41,39 @@ export interface BackupFlushScheduler<D extends BackupCoverable> {
 
 export function createBackupFlushScheduler<D extends BackupCoverable>(opts: {
   debounceMs: number;
+  /** Longest an edit may stay unprotected while typing continues. Without
+   *  it, uninterrupted typing postpones the backup forever, and whatever
+   *  skips the close handler (a crash, power loss, macOS logging out or
+   *  quitting from the Dock) loses all of it. */
+  maxWaitMs: number;
   active: () => D | null;
   activeContent: () => string;
   flush: (doc: D, content: string) => Promise<unknown>;
 }): BackupFlushScheduler<D> {
   let timer: number | null = null;
+  /** When the current unprotected stretch began; null when none is. */
+  let pendingSince: number | null = null;
   const clear = (): void => {
     if (timer !== null) {
       window.clearTimeout(timer);
       timer = null;
     }
+    pendingSince = null;
   };
   const needsCover = (doc: D | null): doc is D =>
     doc !== null && doc.dirty && !doc.truncated;
   return {
     schedule(): void {
+      const now = Date.now();
+      const since = pendingSince ?? now;
       clear();
+      pendingSince = since;
+      const left = Math.max(0, since + opts.maxWaitMs - now);
       timer = window.setTimeout(() => {
-        timer = null;
+        clear();
         const doc = opts.active();
         if (needsCover(doc)) void opts.flush(doc, opts.activeContent());
-      }, opts.debounceMs);
+      }, Math.min(opts.debounceMs, left));
     },
     flushPending(doc: D, content: string): void {
       if (timer === null) return;

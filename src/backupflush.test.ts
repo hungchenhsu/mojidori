@@ -12,6 +12,7 @@ function doc(name: string, over: Partial<FakeDoc> = {}): FakeDoc {
 }
 
 const DEBOUNCE = 2000;
+const MAX_WAIT = 10_000;
 
 function setup(initialActive: FakeDoc | null): {
   flushes: Array<{ doc: FakeDoc; content: string }>;
@@ -23,6 +24,7 @@ function setup(initialActive: FakeDoc | null): {
   const flushes: Array<{ doc: FakeDoc; content: string }> = [];
   const scheduler = createBackupFlushScheduler<FakeDoc>({
     debounceMs: DEBOUNCE,
+    maxWaitMs: MAX_WAIT,
     active: () => active,
     activeContent: () => activeContent,
     flush: (d, content) => {
@@ -55,6 +57,39 @@ describe("createBackupFlushScheduler", () => {
     scheduler.schedule();
     vi.advanceTimersByTime(DEBOUNCE);
     expect(flushes).toEqual([{ doc: a, content: "hello" }]);
+  });
+
+  it("backs up during uninterrupted typing once the maximum wait is reached", () => {
+    const a = doc("a");
+    const { flushes, setActive, scheduler } = setup(a);
+    // One edit every 100 ms for 25 s: the debounce alone would never fire.
+    for (let i = 0; i < 250; i++) {
+      setActive(a, `v${i}`);
+      scheduler.schedule();
+      vi.advanceTimersByTime(100);
+    }
+    expect(flushes.length).toBe(2);
+    expect(flushes[0].content).toBe("v99");
+  });
+
+  it("starts a fresh maximum wait after a flush or a cancel", () => {
+    const a = doc("a");
+    const { flushes, setActive, scheduler } = setup(a);
+    setActive(a, "v1");
+    scheduler.schedule();
+    vi.advanceTimersByTime(DEBOUNCE);
+    expect(flushes.length).toBe(1);
+    vi.advanceTimersByTime(MAX_WAIT * 2);
+    scheduler.schedule();
+    vi.advanceTimersByTime(DEBOUNCE - 1);
+    expect(flushes.length).toBe(1);
+    scheduler.cancel();
+    vi.advanceTimersByTime(MAX_WAIT * 2);
+    scheduler.schedule();
+    vi.advanceTimersByTime(DEBOUNCE - 1);
+    expect(flushes.length).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(flushes.length).toBe(2);
   });
 
   it("restarts the debounce window on every schedule call", () => {

@@ -633,6 +633,13 @@ export function takePendingFiles(): Promise<string[]> {
   return invoke<string[]>("take_pending_files");
 }
 
+/** Tell the core that a requested quit is waiting for the user, so asking
+ *  again later isn't mistaken for a frontend that stopped responding (see
+ *  src-tauri/src/quit.rs). */
+export function quitAnswered(): Promise<void> {
+  return invoke("quit_answered");
+}
+
 export function saveBackup(name: string, content: string): Promise<void> {
   return invoke<void>("save_backup", { name, content });
 }

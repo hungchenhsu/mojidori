@@ -20,7 +20,7 @@ use tauri::menu::AboutMetadata;
 /// every menu entry this module creates with an explicit id — submenu
 /// titles included, so they can be looked up and relabeled by
 /// `retitle_menu`. Entries without an id (the macOS "Mojidori" app-name
-/// submenu, and Tauri's OS-predefined items like Undo/Cut/Quit/About) are
+/// submenu, and Tauri's OS-predefined items like Undo/Cut/About) are
 /// not listed: the app name is never translated, and predefined items are
 /// labeled by the OS itself in its own locale.
 const LABELS: &[(&str, &str, &str, &str, &str)] = &[
@@ -77,6 +77,17 @@ const LABELS: &[(&str, &str, &str, &str, &str)] = &[
         "偏好設定…",
         "環境設定…",
         "首选项…",
+    ),
+    // Not the predefined Quit item: that one ends the process directly
+    // (macOS `terminate:`, Windows `PostQuitMessage`), which skips the
+    // close handler that writes hot-exit backups (main.ts
+    // `onCloseRequested`). lib.rs hands this id to quit.rs.
+    (
+        "quit",
+        "Quit Mojidori",
+        "結束 Mojidori",
+        "Mojidori を終了",
+        "退出 Mojidori",
     ),
     // ROADMAP.md D2 signing + auto-update: opens the same check/prompt
     // flow the startup background check runs (src/updater.ts), but
@@ -402,6 +413,9 @@ const ACCELERATORS: &[(&str, &str)] = &[
     ("reopen_closed_tab", "CmdOrCtrl+Shift+T"),
     ("print", "CmdOrCtrl+Alt+P"),
     ("preferences", "CmdOrCtrl+,"),
+    // Windows quits with Alt+F4, which the system provides.
+    #[cfg(target_os = "macos")]
+    ("quit", "CmdOrCtrl+Q"),
     ("find", "CmdOrCtrl+F"),
     ("find_in_files", "CmdOrCtrl+Shift+F"),
     ("goto_line", "CmdOrCtrl+L"),
@@ -581,7 +595,9 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             .build(app)?,
     );
     #[cfg(not(target_os = "macos"))]
-    let file = file.separator().quit();
+    let file = file
+        .separator()
+        .item(&MenuItemBuilder::with_id("quit", l("quit")).build(app)?);
     let file = file.build()?;
 
     // A plain (non-checkable) submenu, unlike the View > Theme radio group
@@ -765,7 +781,11 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             .hide_others()
             .show_all()
             .separator()
-            .quit()
+            .item(
+                &MenuItemBuilder::with_id("quit", l("quit"))
+                    .accelerator(accel("quit"))
+                    .build(app)?,
+            )
             .build()?,
     );
 
@@ -1060,6 +1080,7 @@ pub fn retitle_menu<R: Runtime>(app: AppHandle<R>, locale: String) -> Result<(),
             "document_info",
             "check_for_updates",
             "preferences",
+            "quit",
         ] {
             if let Some(item) = file.get(id).and_then(|item| item.as_menuitem().cloned()) {
                 item.set_text(l(id)).map_err(|e| e.to_string())?;
@@ -1190,11 +1211,13 @@ pub fn retitle_menu<R: Runtime>(app: AppHandle<R>, locale: String) -> Result<(),
             .get("app_menu")
             .and_then(|item| item.as_submenu().cloned())
         {
-            if let Some(item) = app_menu
-                .get("preferences")
-                .and_then(|item| item.as_menuitem().cloned())
-            {
-                item.set_text(l("preferences")).map_err(|e| e.to_string())?;
+            for id in ["preferences", "quit"] {
+                if let Some(item) = app_menu
+                    .get(id)
+                    .and_then(|item| item.as_menuitem().cloned())
+                {
+                    item.set_text(l(id)).map_err(|e| e.to_string())?;
+                }
             }
         }
     }
@@ -1306,8 +1329,11 @@ mod tests {
         for (index, _) in source.match_indices(needle) {
             let rest = &source[index + needle.len()..];
             let id = &rest[..rest.find('"').expect("closing quote")];
+            // Only macOS binds Quit, but this reads the source of every
+            // platform.
+            let bound_elsewhere = id == "quit" && cfg!(not(target_os = "macos"));
             assert!(
-                accelerator(id).is_some(),
+                accelerator(id).is_some() || bound_elsewhere,
                 "accel({id:?}) has no ACCELERATORS entry"
             );
             found += 1;
@@ -1316,6 +1342,19 @@ mod tests {
             found >= ACCELERATORS.len(),
             "expected every shortcut to be used, found {found}"
         );
+    }
+
+    /// The predefined Quit item ends the process without closing the window,
+    /// so the frontend's close handler never writes its hot-exit backups.
+    #[test]
+    fn quit_goes_through_the_window_close_path() {
+        let source = include_str!("menu.rs");
+        assert!(
+            !source.contains(concat!(".quit", "()")),
+            "use the custom \"quit\" item, not the predefined one"
+        );
+        let expected = cfg!(target_os = "macos").then_some("CmdOrCtrl+Q");
+        assert_eq!(accelerator("quit"), expected);
     }
 
     #[test]
