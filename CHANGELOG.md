@@ -61,7 +61,8 @@ Semantic Versioning compatibility guarantees.
   an earlier file is missing.
 - Changing only the tags, permissions, or other attributes of an open file
   no longer moves the cursor to the top, clears the undo history, or asks
-  whether to reload. A real reload now keeps the cursor position.
+  whether to reload. A real reload now keeps the cursor position, except in
+  large files, which start over at the top.
 - Opening the same file twice in quick succession no longer creates two
   tabs.
 - Batch Conversion and Replace in Files no longer rewrite binary files that

@@ -1813,6 +1813,7 @@ async function reevaluateReload(doc: Doc): Promise<void> {
     if (validateIdentity(guard, doc, tabs.docs.includes(doc)) === "closed") {
       return;
     }
+    markBackOnDisk(doc);
     if (fingerprintsEqual(opened.fingerprint, doc.fingerprint)) return;
     if (doc.dirty) {
       // Same one-dialog-per-path guard as handleExternalChange: if the
@@ -1996,19 +1997,28 @@ async function fetchStableFingerprint(
   return null;
 }
 
+/** The file could be read again, so an earlier "no longer on disk" is over. */
+function markBackOnDisk(doc: Doc): void {
+  if (!doc.missingOnDisk) return;
+  doc.missingOnDisk = false;
+  if (tabs.activeId === doc.id) updateStatusBar(doc);
+}
+
 async function handleExternalChange(path: string): Promise<void> {
   const doc = tabs.docs.find((d) => d.path === path);
   if (!doc) return;
-  // Skipped for a clean tab, which is read again anyway, and while a save or
-  // reload is running: the check below defers, and compares afterwards.
+  // Skipped for a clean tab, which is read again anyway (unless its file had
+  // disappeared), and while a save or reload is running: the check below
+  // defers, and compares afterwards.
   if (
-    (doc.dirty || doc.truncated) &&
+    (doc.dirty || doc.truncated || doc.missingOnDisk) &&
     !mustDefer({ inFlight: doc.saveReloadInFlight })
   ) {
     const guard = captureIdentity(doc);
     const current = await documentFingerprint(path).catch(() => null);
     if (validateIdentity(guard, doc, tabs.docs.includes(doc)) === "closed") return;
     if (doc.path !== path) return;
+    if (current !== null) markBackOnDisk(doc);
     if (
       isUnchangedOnDisk({
         dirty: doc.dirty,
@@ -2017,10 +2027,6 @@ async function handleExternalChange(path: string): Promise<void> {
         known: doc.fingerprint,
       })
     ) {
-      if (doc.missingOnDisk) {
-        doc.missingOnDisk = false;
-        if (tabs.activeId === doc.id) updateStatusBar(doc);
-      }
       return;
     }
   }

@@ -44,6 +44,7 @@ describe("planReload", () => {
   it("doesn't put the cursor inside a surrogate pair", () => {
     expect(plan("abc", "a😀", 2)).toEqual({ keepBuffer: false, cursor: 1 });
     expect(plan("abc", "a😀b", 3)).toEqual({ keepBuffer: false, cursor: 3 });
+    expect(plan("abc", "😀😀", 2)).toEqual({ keepBuffer: false, cursor: 2 });
   });
 
   it("starts a large-file window over, even with the same text", () => {
