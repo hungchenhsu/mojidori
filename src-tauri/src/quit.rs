@@ -30,6 +30,12 @@ impl PendingQuit {
     fn answered(&self) {
         *self.0.lock().unwrap() = None;
     }
+
+    #[cfg(target_os = "macos")]
+    fn is_unanswered(&self, now: Instant) -> bool {
+        let pending = *self.0.lock().unwrap();
+        pending.is_some_and(|since| now.duration_since(since) >= UNANSWERED)
+    }
 }
 
 pub fn request<R: Runtime>(app: &AppHandle<R>) {
@@ -41,6 +47,36 @@ pub fn request<R: Runtime>(app: &AppHandle<R>) {
         // Without a window there is nothing left to save.
         _ => app.exit(0),
     }
+}
+
+/// AppKit wants to end the app. True if the window is closing and
+/// `terminate_macos::answer` will follow.
+#[cfg(target_os = "macos")]
+pub fn request_from_system<R: Runtime>(app: &AppHandle<R>) -> bool {
+    let Some(window) = app.get_webview_window("main") else {
+        return false;
+    };
+    if app.state::<PendingQuit>().request(Instant::now()) || window.close().is_err() {
+        return false;
+    }
+    // Logging out can't ask a second time, so give up without that. From the
+    // Dock one can: AppKit then ends the app at once, whatever it is waiting
+    // for. That is also the way out if the frontend fails after answering.
+    let app = app.clone();
+    let waiter = std::thread::Builder::new().spawn(move || {
+        std::thread::sleep(UNANSWERED);
+        if app.state::<PendingQuit>().is_unanswered(Instant::now()) {
+            crate::terminate_macos::answer(true);
+        }
+    });
+    waiter.is_ok()
+}
+
+/// The user decided to keep the window open.
+#[tauri::command]
+pub fn quit_cancelled() {
+    #[cfg(target_os = "macos")]
+    crate::terminate_macos::answer(false);
 }
 
 /// The frontend is alive and has begun to close the window. That can take a
@@ -60,6 +96,10 @@ mod tests {
         let start = Instant::now();
         assert!(!pending.request(start));
         assert!(!pending.request(start + UNANSWERED / 2));
+        #[cfg(target_os = "macos")]
+        assert!(!pending.is_unanswered(start + UNANSWERED / 2));
+        #[cfg(target_os = "macos")]
+        assert!(pending.is_unanswered(start + UNANSWERED));
         // Measured from the first request, so pressing repeatedly doesn't
         // postpone it.
         assert!(pending.request(start + UNANSWERED));
@@ -71,6 +111,8 @@ mod tests {
         let start = Instant::now();
         assert!(!pending.request(start));
         pending.answered();
+        #[cfg(target_os = "macos")]
+        assert!(!pending.is_unanswered(start + UNANSWERED * 3));
         assert!(!pending.request(start + UNANSWERED * 3));
         assert!(pending.request(start + UNANSWERED * 4));
     }

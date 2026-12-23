@@ -66,6 +66,7 @@ import {
   type OpenedDocument,
   type PaletteCommand,
   quitAnswered,
+  quitCancelled,
   waitForWrites,
   lineEndingDistribution,
   resumeFingerprint,
@@ -4380,10 +4381,12 @@ void getCurrentWindow().onCloseRequested(async (event) => {
     return;
   }
   closing = true;
+  let closes = false;
   try {
-    await handleCloseRequest(event);
+    closes = await handleCloseRequest(event);
   } finally {
     closing = false;
+    if (!closes) void quitCancelled().catch(() => {});
   }
 });
 
@@ -4394,7 +4397,8 @@ async function writeSessionBeforeClosing(timeout: number): Promise<void> {
   if (result === null) diskHangs = true;
 }
 
-async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
+/** False if the window stays open. */
+async function handleCloseRequest(event: CloseRequestedEvent): Promise<boolean> {
   // A save still running decides whether its document needs a backup.
   diskHangs = !(await waitForWrites().catch(() => false));
   let failedTitles: string[] = [];
@@ -4444,11 +4448,12 @@ async function handleCloseRequest(event: CloseRequestedEvent): Promise<void> {
       // destroy() closes without re-emitting a close request.
       void getCurrentWindow().destroy();
     }
-    return;
+    return discard;
   }
   // Same reasoning as the discard branch above: through sessionPersist so
   // this final write is ordered after anything already queued.
   await writeSessionBeforeClosing(timeout);
+  return true;
 }
 
 document

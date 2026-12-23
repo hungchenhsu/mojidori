@@ -75,6 +75,8 @@ Semantic Versioning compatibility guarantees.
   unreadable bytes would be replaced for good.
 - After a relaunch, saving a restored tab notices that another program
   changed or removed the file meanwhile, instead of overwriting it.
+- Quitting from the Dock or the app switcher on macOS, and logging out, no
+  longer skip the hot-exit backup.
 - Opening the same file twice in quick succession no longer creates two
   tabs.
 - Batch Conversion and Replace in Files no longer rewrite binary files that

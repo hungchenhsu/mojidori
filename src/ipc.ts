@@ -660,6 +660,11 @@ export function quitAnswered(): Promise<void> {
   return invoke("quit_answered");
 }
 
+/** Tell the core that a requested quit was called off. */
+export function quitCancelled(): Promise<void> {
+  return invoke<void>("quit_cancelled");
+}
+
 /** Resolves once no save, conversion, or other write is running in the
  *  core; false if that took too long. The core gives up after 30 seconds.
  *  The limit here covers the case that it never gets to run the command,
