@@ -1487,6 +1487,7 @@ pub fn run() {
         // installing a downloaded update (ROADMAP.md D2).
         .plugin(tauri_plugin_process::init())
         .manage(quit::PendingQuit::default())
+        .manage(store::DamagedFiles::default())
         .manage(PendingFiles(Mutex::new(existing_paths_from_args(
             std::env::args(),
         ))))
@@ -1531,6 +1532,8 @@ pub fn run() {
             app.manage(state);
             #[cfg(target_os = "macos")]
             terminate_macos::install(app.handle());
+            // Before the menu and the frontend read them.
+            store::set_aside_damaged_files(app.handle());
             // Built in setup (not Builder::menu) because the menu reads
             // preferences via app.path(), which is unavailable until the
             // path resolver state is managed.
@@ -1596,6 +1599,7 @@ pub fn run() {
             save_document,
             filemeta::save_obstacle,
             bytedrift::check_byte_drift,
+            store::take_damaged_files,
             session::load_session,
             session::save_session,
             prefs::load_preferences,
