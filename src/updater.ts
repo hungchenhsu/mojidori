@@ -10,7 +10,8 @@
 // directly by its name — the same mechanism those npm packages use
 // internally.
 import { Channel, invoke } from "@tauri-apps/api/core";
-import { confirm as confirmDialog, message as messageDialog } from "@tauri-apps/plugin-dialog";
+import { message as messageDialog } from "@tauri-apps/plugin-dialog";
+import { confirmDialog } from "./confirm";
 import { t } from "./i18n";
 import { classifyUpdateCheckError, type UpdateCheckErrorClass } from "./updaterErrors";
 
