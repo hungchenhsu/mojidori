@@ -784,7 +784,7 @@ fn read_for_conversion(path: &str) -> Result<(Vec<u8>, Fingerprint), BatchConver
 }
 
 /// Rebuild the exact output bytes the batch pipeline would write for a file
-/// already decoded via [`encoding::decode_auto`]: selects the line-ending
+/// already decoded via `encoding::decode_auto_with_extension`: selects the line-ending
 /// axis (`line_ending`, `"keep"` leaves `decoded.content` exactly as
 /// decoded — *not* passed through `encoding::normalize_to_lf` the way
 /// `lib.rs::open_document` does for the editor buffer) then encodes to the

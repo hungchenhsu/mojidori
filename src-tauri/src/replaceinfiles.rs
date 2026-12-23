@@ -621,7 +621,7 @@ pub fn scan_replace_in_folder_with_extensions(
     if skipped > MAX_ENTRIES {
         scan_errors.push(ScanError {
             path: folder,
-            message: format!("{} more files were skipped", skipped - MAX_ENTRIES),
+            message: format!("Additional files skipped: {}", skipped - MAX_ENTRIES),
         });
     }
     Ok(ReplaceScanReport {
@@ -1349,7 +1349,7 @@ mod tests {
         assert!(report.entries.iter().all(|e| !e.path.ends_with("m.bin")));
         assert_eq!(report.entries.len(), MAX_ENTRIES + 1);
         assert_eq!(report.scan_errors.len(), 1);
-        assert_eq!(report.scan_errors[0].message, "5 more files were skipped");
+        assert_eq!(report.scan_errors[0].message, "Additional files skipped: 5");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -177,14 +177,16 @@ pub fn detect_with_extension(bytes: &[u8], ext_encoding: Option<&str>) -> Detect
     }
 }
 
-/// Decode bytes by sniffing a BOM first and falling back to chardetng.
-/// Equivalent to `decode_auto_with_extension(bytes, None)`.
+/// `decode_auto_with_extension` without a preference. Only tests decode this
+/// way; every app path honors the per-extension setting.
+#[cfg(test)]
 pub fn decode_auto(bytes: &[u8]) -> DecodedText {
     decode_auto_with_extension(bytes, None)
 }
 
-/// Same as `decode_auto`, but honoring a per-extension encoding preference
-/// per the decision order documented on `detect_with_extension`.
+/// Decode bytes by sniffing a BOM first and falling back to chardetng,
+/// honoring a per-extension encoding preference per the decision order
+/// documented on `detect_with_extension`.
 pub fn decode_auto_with_extension(bytes: &[u8], ext_encoding: Option<&str>) -> DecodedText {
     let detection = detect_with_extension(bytes, ext_encoding);
     let encoding = detection.chosen;
