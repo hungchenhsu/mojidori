@@ -1,4 +1,5 @@
-// The only module allowed to import CodeMirror. Everything else sees the
+// Besides its theme (editor-theme.ts), the only module allowed to import
+// CodeMirror. Everything else sees the
 // editor through this interface and the opaque EditorBuffer type, so the
 // editor surface stays swappable (see ARCHITECTURE.md).
 import { basicSetup, EditorView } from "codemirror";

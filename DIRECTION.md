@@ -245,6 +245,8 @@ triage promotes items into ROADMAP.md.
 
 ### Settled
 
+- **Themes:** a few good built-in ones, no theme import (decided 2026-07-10).
+- **Updates** are never installed without the user's consent.
 - **Crash reporting / telemetry** — default stance: **none**. "No
   telemetry" is a feature consistent with the trust pillar; revisit only
   if the user explicitly wants opt-in diagnostics.

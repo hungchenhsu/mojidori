@@ -100,8 +100,8 @@ use serde::Serialize;
 ///
 /// ISO-8859-5 hypotheses (`windows-1251`/`KOI8-R` ↔ `ISO-8859-5`) were
 /// evaluated for issue #182 and left out too: ISO-8859-5 is the least
-/// common of the three encodings in real-world Cyrillic mojibake (curated
-/// per E1 mainly for IANA mail-standard completeness), and empirically the
+/// common of the three encodings in real-world Cyrillic mojibake (in the
+/// picker mainly for IANA mail-standard completeness), and empirically the
 /// (windows-1251, ISO-8859-5) / (ISO-8859-5, windows-1251) pairing is
 /// actively ambiguous rather than merely lower-priority: genuine
 /// ISO-8859-5 bytes mis-decoded as windows-1251 pass every gate --
@@ -1355,8 +1355,8 @@ mod tests {
     /// `windows1251_iso88595_hypotheses_are_mutually_ambiguous` above, but
     /// checking the *reverse* of the pair under evaluation here. Genuine
     /// EUC-JP bytes mis-decoded as windows-1252 pass the forward
-    /// hypothesis, (WINDOWS_1252, EUC_JP) -- the one v0.6 asks
-    /// to evaluate -- and recover the real text. Unlike the ISO-8859-5
+    /// hypothesis, (WINDOWS_1252, EUC_JP) -- the one under
+    /// evaluation -- and recover the real text. Unlike the ISO-8859-5
     /// case, the reversed hypothesis, (EUC_JP, WINDOWS_1252) (i.e. "this
     /// text is EUC-JP-decoded bytes that were really windows-1252"), must
     /// NOT also pass: if it did, the same mojibake string would have two

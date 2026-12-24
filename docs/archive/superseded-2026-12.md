@@ -155,7 +155,7 @@ separate, later user decision.
 - **Exit:** repo public, beta tagged, at least one distribution channel
   beyond GitHub Releases live.
 
-## §5/S4, S5, and S7
+## §5/S4 and S5
 
 **S4 — Naming candidates all collide (D1).** Move to coined/two-word
 names. Do not ship publicly as "Plume" without explicit user sign-off.

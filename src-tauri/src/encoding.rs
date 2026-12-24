@@ -13,7 +13,7 @@
 //! *encoding label*, the *BOM flag*, and the *line ending* all survive
 //! unchanged. It does **not** guarantee byte-for-byte identity of the
 //! re-encoded output against the original on-disk bytes. `encoding_rs`
-//! (0.8.35, per `Cargo.lock`) follows the WHATWG Encoding Standard, and
+//! follows the WHATWG Encoding Standard, and
 //! for a handful of legacy multi-byte encodings that standard's decode
 //! mapping is not injective: more than one on-disk byte sequence can
 //! decode to the same Unicode character (duplicate or vendor-extension

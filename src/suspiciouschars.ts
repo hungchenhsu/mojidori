@@ -106,8 +106,8 @@ export interface SuspiciousCharHit {
   /** Offset within the scanned string/chunk (UTF-16 code units) — exposed
    *  for testability and a possible future "jump to next" action, even
    *  though the current status-bar UI (main.ts/statusbar.ts) only
-   *  surfaces a count (explicitly allows narrowing
-   *  scope to count-only). */
+   *  surfaces a count, a deliberate limit of
+   *  scope. */
   offset: number;
   char: string;
   label: string;

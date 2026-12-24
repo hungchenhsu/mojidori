@@ -248,7 +248,7 @@ export function streamConvertEncodingChoices(): EncodingChoice[] {
   return encodingChoices().filter((e) => e.value !== "UTF-16LE" && e.value !== "UTF-16BE");
 }
 
-// Alias search (encoding-picker alias search):
+// Alias search in the encoding picker:
 // investigation first established that none of the three encoding submenus
 // (reopen / save-with-encoding / convert-file-to-encoding, all built from
 // this module's choice lists via main.ts's encodingMenuItems) had any

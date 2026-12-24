@@ -2573,7 +2573,7 @@ async function runSaveFlow(doc: Doc, saveAs: boolean): Promise<SaveFlowResult> {
     // fire for the same save attempt.
     if (path === oldPath) {
       // No line ending is passed: the Rust side detects it from the disk
-      // bytes themselves, so a Format-menu line-ending switch made after
+      // bytes themselves, so a line-ending switch made after
       // open can't misreport as drift (see checkByteDrift's doc comment).
       // A rejected IPC call (file briefly locked/deleted) fails open
       // inside runByteDriftGate without setting the flag
@@ -3147,7 +3147,7 @@ function showEncodingMenu(anchor: HTMLElement): void {
           checked: e.value === doc.encoding && e.withBom === doc.withBom,
           // Low-cost UI disable (in-DOM popup, no IPC round trip) — see
           // showLineEndingMenu's own comment for why this differs from
-          // the native-menu items, which stay enabled.
+          // the native-menu items, most of which stay enabled.
           disabled: updateFreezeActive,
           action: () => {
             // Codex re-review (4th round) of PR #309: same
@@ -3456,8 +3456,8 @@ function showLineEndingMenu(anchor: HTMLElement): void {
   if (!doc) return;
   // Low-cost UI disable alongside setLineEnding's own runtime guard (this
   // is an in-DOM popup, not a native OS menu — no IPC round trip needed,
-  // unlike the native menu items, which stay enabled for that exact
-  // cost reason).
+  // unlike the native menu items, most of which stay enabled for that
+  // exact cost reason).
   const disabled = updateFreezeActive;
   showMenu(anchor, [
     {
@@ -4092,7 +4092,7 @@ function dispatchMenuCommand(id: string): void {
     case "goto_matching_bracket":
       editor.goToMatchingBracket();
       break;
-    // Unlike select_next_occurrence/
+    // [danger]: unlike select_next_occurrence/
     // goto_matching_bracket above, these DO mutate buffer content (they
     // dispatch replacement edits, not just move the selection), so — same
     // reasoning as the Line Operations group below — they go through
@@ -4200,7 +4200,7 @@ function dispatchMenuCommand(id: string): void {
     case "to_half_width":
       runLineOperation(() => editor.transformSelection(toHalfWidth));
       break;
-    // Unlike the transforms above,
+    // [danger]: unlike the transforms above,
     // `runNormalizeFlow` is async (confirm dialogs, a representability IPC
     // round trip) and decides for itself whether there is anything to
     // apply at all — see its own doc comment. `runLineOperation` still
@@ -4530,7 +4530,7 @@ async function handleCloseRequest(event: CloseRequestedEvent): Promise<boolean> 
       // older backup too — errs on the keep-more side. Through
       // sessionPersist, not a bare call: this must wait for whatever a
       // just-landed backup flush (see persistSession above) already
-      // queued, or this final write could race it (v0.7).
+      // queued, or this final write could race it.
       await writeSessionBeforeClosing(timeout);
       // destroy() closes without re-emitting a close request.
       void getCurrentWindow().destroy();

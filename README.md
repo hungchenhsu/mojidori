@@ -30,7 +30,7 @@ What's there today:
 - Encoding-first core: automatic detection (BOM + statistical) plus explicit reopen/convert across 26 curated encodings (UTF-8, UTF-16, Big5, Shift_JIS, GB18030, the windows-125x/ISO-8859/KOI8 families, and more — [which ones detect automatically](docs/encoding-detection.md)); decode errors are always surfaced, never silently rendered as mojibake
 - A mojibake repair wizard, side-by-side encoding preview, and byte-fidelity handling on save — untouched bytes stay untouched, and unavoidable drift is disclosed before it happens rather than left silent
 - Batch encoding and line-ending conversion, and find/replace across whole folders (both regex-capable), each with a dry-run preview before anything is written
-- Large-file mode: large files open instantly via chunked streaming rather than loading the whole file, with search/replace and go-to-line/bookmarks that work beyond the currently loaded window
+- Large-file mode: files over 10 MB open instantly as a read-only view that loads as you scroll, with go-to-line, bookmarks, whole-file replace, and encoding conversion that reach beyond the loaded part (Find searches only the loaded part for now)
 - Character-level trust tools: a codepoint/byte inspector, invisible and ambiguous character highlighting, and Unicode normalization (NFC/NFD) that checks representability before it touches a byte
 - Everyday editing comfort: multi-cursor, code folding, indent guides and detection, line operations (sort/unique/trim/case/move/duplicate), regex find/replace, and tab drag-to-reorder
 - Native platform integration on macOS and Windows (menus, shortcuts, file associations), light/dark/eye-friendly themes, and a UI available in English, Traditional Chinese, Japanese, and Simplified Chinese

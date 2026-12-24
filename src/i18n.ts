@@ -152,7 +152,7 @@ export interface Messages {
   ) => string;
   "findInFiles.scanErrorsSummary": (count: number) => string;
 
-  // Replace-in-files (frontend item): the dry-run
+  // Replace-in-files: the dry-run
   // preview + destructive confirm + result summary layered on top of the
   // find-in-files panel above. Kept in this same "findInFiles." namespace
   // rather than a new prefix — it's an extension of the one panel, not a
@@ -446,7 +446,7 @@ export interface Messages {
   "dialog.lineIndexFailedTitle": string;
   "dialog.bookmarkNeedsGotoTitle": string;
   "dialog.bookmarkNeedsGotoMessage": string;
-  // (issue #292's optional follow-up): shown after
+  // Issue #292's optional follow-up: shown after
   // Replace/Replace All in Selection only when at least one on-screen
   // highlighted match was skipped for not being NFKD-`precise` (see
   // replacescope.ts's module header) — see
@@ -535,8 +535,7 @@ export interface Messages {
   "encoding.windows874": string;
   "encoding.macintosh": string;
 
-  // Encoding picker filter (encoding-picker alias
-  // search) — popup.ts's showFilterableMenu chrome text, same split as
+  // Encoding picker filter (alias search) — popup.ts's showFilterableMenu chrome text, same split as
   // palette.searchPlaceholder/noResults above (the matched choices'
   // `label`s come from the encoding.* keys above, not this pair).
   "encodingPicker.searchPlaceholder": string;

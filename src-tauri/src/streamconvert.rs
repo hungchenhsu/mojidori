@@ -52,7 +52,7 @@
 //! agrees, re-invokes this command with `allow_lossy: true` -- which
 //! re-streams the file from scratch (there is no cheaper way to "resume" a
 //! discarded temp file) and commits. This is the "one read per call, two
-//! reads only when a lossy retry actually happens" trade was
+//! reads only when a lossy retry actually happens" trade,
 //! explicitly accepted as performance-acceptable, the same shape
 //! `save_document`'s own two-call gate already has.
 //!

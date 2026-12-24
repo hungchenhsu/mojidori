@@ -132,8 +132,7 @@
 //! `unmatched_region_reencoded` flag discloses whether a run swept any
 //! zero-match chunk into re-encoding anyway (carry/pending-entangled with
 //! a neighboring match, or chunk 0 excluded under a BOM) — a coarse,
-//! honest signal reserved for a future informed-consent UI (issue #96
-//! parts 2/3); no frontend reads it yet.
+//! honest signal that `streamreplace.ts` shows in the result message.
 
 use crate::fsguard::Fingerprint;
 use crate::streamcodec::{decode_chunk, encode_chunk, read_chunk, CHUNK_BYTES};
@@ -158,8 +157,7 @@ pub struct StreamReplaceReport {
     /// byte lies within a chunk that itself contained at least one actual
     /// match — the expected, minimal-scope case — and is always `false`
     /// when `replacements == 0` (the file is never touched at all then).
-    /// Exposed for a future informed-consent UI (issue #96 parts 2/3); no
-    /// frontend currently reads this field.
+    /// `streamreplace.ts` mentions it in the result message.
     pub unmatched_region_reencoded: bool,
     /// Mirrors `lib.rs::SaveResult::durability_warning` exactly: the raw
     /// I/O error string from a failed parent-directory `fsync`, populated

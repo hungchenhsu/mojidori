@@ -105,7 +105,7 @@ the loaded window.
 
 ## Repository layout
 
-The main modules; each file starts with a comment that explains it.
+The main modules; most files start with a comment that explains them.
 
 ```
 index.html                 Single-page UI shell
@@ -116,7 +116,7 @@ src/                       Frontend (TypeScript, no framework)
   editor-phrases.ts        CodeMirror's own texts, translated
   replacescope.ts          Replace in Selection
   ipc.ts                   Typed wrappers for the Rust commands
-  i18n.ts                  All interface text, in four languages
+  i18n.ts                  The interface text, in four languages
   tabs.ts                  Tab store and tab bar
   statusbar.ts             Status bar
   savemutex.ts, asyncguard.ts, savecompletion.ts, saveecho.ts

@@ -652,7 +652,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&MenuItemBuilder::with_id("to_full_width", l("to_full_width")).build(app)?)
         .item(&MenuItemBuilder::with_id("to_half_width", l("to_half_width")).build(app)?)
         .separator()
-        // Whole-document transforms, like
+        // [danger]: whole-document transforms, like
         // sort/unique/trim above (not a selection-verbatim transform like
         // upper/lowercase or full/half-width) — see main.ts's
         // `runNormalizeFlow`, which always normalizes the entire buffer via
@@ -716,7 +716,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             &MenuItemBuilder::with_id("goto_matching_bracket", l("goto_matching_bracket"))
                 .build(app)?,
         )
-        // @codemirror/search's own panel
+        // [danger]: @codemirror/search's own panel
         // has no "in selection" scope toggle, and this project deliberately
         // leaves that native panel unmodified (see replacescope.ts's module
         // comment) — these two commands run the scoped replace directly

@@ -56,7 +56,6 @@
 // exists — the diff chain across it is therefore never actually observed
 // in the returned result).
 
-export type IndentKind = "spaces" | "tabs" | "mixed" | "none";
 
 /**
  * Detected indentation style for a document (or a sampled window of one —

@@ -1,6 +1,6 @@
 // Pure logic for the replace-in-files preview/confirm/result flow layered
-// on top of the find-in-files panel (frontend
-// item; backend: src-tauri/src/replaceinfiles.rs + ipc.ts's
+// on top of the find-in-files panel
+// (backend: src-tauri/src/replaceinfiles.rs + ipc.ts's
 // scanReplaceInFolder/executeReplaceInFolder). Kept separate from
 // findinfiles.ts's DOM wiring so the destructive-confirm wording and
 // per-file classification — the actual risk surface of this feature, since

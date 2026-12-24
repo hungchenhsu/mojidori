@@ -1844,7 +1844,7 @@ describe("issue #292 differential property sweep: plain-string matching is @code
     expect(casesChecked).toBe(600);
   });
 
-  // (issue #292's optional follow-up): the same
+  // Issue #292's optional follow-up: the same
   // differential-sweep discipline as (A)/(A') above, applied to
   // `ReplaceScopeResult.skippedNonPrecise` instead of `edits` — ground truth
   // is the real `SearchCursor`'s own imprecise-match count, not a
@@ -2349,7 +2349,7 @@ describe("issue #292: scoping, replacement text, and termination for the NFKD sc
 });
 
 // ---------------------------------------------------------------------------
-// (issue #292's optional follow-up): skippedNonPrecise
+// Issue #292's optional follow-up: skippedNonPrecise
 // counting and the result message it feeds. The property sweeps (C)/(C')/(D)
 // above already pin the counting logic differentially against the real
 // SearchCursor; these are the hand-written fixtures the hard-constraint
