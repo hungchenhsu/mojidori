@@ -123,6 +123,14 @@ describe("showStreamReplace — panel closes after busy clears (issue #98)", () 
     messageDialog.mockReset();
   });
 
+  it("names its text fields", () => {
+    const fields = openPanel(vi.fn()).querySelectorAll('input[type="text"]');
+    expect([...fields].map((el) => el.getAttribute("aria-label"))).toEqual([
+      t("streamReplace.searchPlaceholder"),
+      t("streamReplace.replacePlaceholder"),
+    ]);
+  });
+
   it("overlay_closes_after_successful_replace", async () => {
     streamReplaceInFile.mockResolvedValue({ replacements: 3, bytesWritten: 42 });
     messageDialog.mockResolvedValue(undefined);

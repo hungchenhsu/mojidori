@@ -85,6 +85,8 @@ function buildItemElement(item: MenuItem): HTMLElement {
 
   const check = document.createElement("span");
   check.className = "popup-check";
+  // aria-checked says it.
+  check.setAttribute("aria-hidden", "true");
   check.textContent = item.checked ? "✓" : "";
   button.appendChild(check);
 
@@ -206,11 +208,13 @@ function wireMenuKeys(list: HTMLElement, onTopEdge?: () => void): void {
   });
 }
 
-export function showMenu(anchor: HTMLElement, items: MenuItem[]): void {
+/** `name` is what screen readers call the menu. */
+export function showMenu(anchor: HTMLElement, items: MenuItem[], name = ""): void {
   closeMenu();
   const el = document.createElement("div");
   el.className = "popup-menu";
   el.setAttribute("role", "menu");
+  if (name) el.setAttribute("aria-label", name);
   for (const item of items) el.appendChild(buildItemElement(item));
 
   document.body.appendChild(el);
@@ -291,6 +295,7 @@ export function showFilterableMenu(
   listEl.className = "popup-filter-list";
   listEl.id = "popup-filter-list";
   listEl.setAttribute("role", "menu");
+  listEl.setAttribute("aria-label", options.placeholder);
   el.appendChild(listEl);
   input.setAttribute("aria-controls", listEl.id);
   input.setAttribute("aria-label", options.placeholder);

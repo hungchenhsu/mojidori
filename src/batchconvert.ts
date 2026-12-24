@@ -228,6 +228,7 @@ export function showBatchConvert(): void {
   extInput.type = "text";
   extInput.className = "batchconvert-ext";
   extInput.placeholder = t("batchConvert.extPlaceholder");
+  extInput.setAttribute("aria-label", extInput.placeholder);
 
   const targetLabel = document.createElement("label");
   targetLabel.className = "batchconvert-target";

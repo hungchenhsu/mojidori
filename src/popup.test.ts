@@ -13,6 +13,22 @@ describe("showMenu", () => {
     document.body.innerHTML = "";
   });
 
+  it("has a name for screen readers, which don't read the check mark", () => {
+    showMenu(anchor(), [{ label: "UTF-8", checked: true }], "Encoding");
+    const menu = document.querySelector('[role="menu"]')!;
+    expect(menu.getAttribute("aria-label")).toBe("Encoding");
+    expect(menu.querySelector(".popup-check")!.getAttribute("aria-hidden")).toBe("true");
+
+    showFilterableMenu(anchor(), {
+      placeholder: "Search encodings",
+      emptyText: "None",
+      getItems: () => [{ label: "Big5" }],
+    });
+    expect(document.querySelector('[role="menu"]')!.getAttribute("aria-label")).toBe(
+      "Search encodings",
+    );
+  });
+
   it("renders a header-less item list exactly as before: one clickable .popup-item button per entry", () => {
     const action = vi.fn();
     showMenu(anchor(), [

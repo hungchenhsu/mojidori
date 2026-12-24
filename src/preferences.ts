@@ -335,10 +335,12 @@ function extensionTable(initial: [string, string][]): {
     ext.type = "text";
     ext.className = "prefs-ext-name";
     ext.placeholder = t("preferences.extPlaceholder");
+    ext.setAttribute("aria-label", t("preferences.extLabel"));
     ext.value = extension;
 
     const enc = select(encodingSelectOptions(reopenEncodingChoices()));
     enc.className = "prefs-ext-encoding";
+    enc.setAttribute("aria-label", t("docinfo.labelEncoding"));
     enc.value = encoding;
     if (enc.selectedIndex < 0) enc.selectedIndex = 0;
 
@@ -347,6 +349,7 @@ function extensionTable(initial: [string, string][]): {
     remove.className = "prefs-ext-remove";
     remove.textContent = "✕";
     remove.title = t("preferences.extRemoveTitle");
+    remove.setAttribute("aria-label", remove.title);
     remove.addEventListener("click", () => row.remove());
 
     row.appendChild(ext);

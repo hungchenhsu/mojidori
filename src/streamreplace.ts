@@ -95,6 +95,7 @@ export function showStreamReplace(
   searchInput.type = "text";
   searchInput.className = "streamreplace-search";
   searchInput.placeholder = t("streamReplace.searchPlaceholder");
+  searchInput.setAttribute("aria-label", searchInput.placeholder);
   // A search term longer than one streaming chunk degrades the Rust side
   // to O(n²) carry growth (documented there); no real search needs 4k.
   searchInput.maxLength = 4096;
@@ -102,6 +103,7 @@ export function showStreamReplace(
   replaceInput.type = "text";
   replaceInput.className = "streamreplace-replace";
   replaceInput.placeholder = t("streamReplace.replacePlaceholder");
+  replaceInput.setAttribute("aria-label", replaceInput.placeholder);
   fields.appendChild(searchInput);
   fields.appendChild(replaceInput);
   panel.appendChild(fields);

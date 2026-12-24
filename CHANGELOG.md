@@ -47,7 +47,8 @@ Semantic Versioning compatibility guarantees.
 
 ### Accessibility
 
-- Screen readers have a name for the text area and for the field in Go to Line.
+- Screen readers have a name for the text area, for every text field in the
+  dialogs, and for the menus of tabs and the status bar.
 - Windows: Alt+F, Alt+E, and Alt+V open the File, Edit, and View menus.
 - Search matches show their text in the normal text color, and the line with
   the cursor has a fainter tint, so comments and other colored text stay
