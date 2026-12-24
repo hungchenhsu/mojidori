@@ -11,7 +11,7 @@ to here once the user approves it. Finished work is in
 > Open a text file faster than an IDE. Handle legacy encodings more reliably
 > than most modern editors. Feel native on macOS — and on Windows.
 
-## Where things stand (2026-12-23)
+## Where things stand (2026-12-24)
 
 The latest published version is `v0.9.0-alpha.1`. `main` is well ahead of it:
 the interface and accessibility pass, the dependency and security updates, and
@@ -62,15 +62,81 @@ Already seen working on 2026-12-23 in packaged debug builds:
 - [ ] Window size and position are restored, files open from Finder and
   Explorer, and Reveal in Finder / Explorer shows the file.
 
-## After that
+## Next feature cycles
 
-1. **Use it daily** for two to four weeks and fix what gets in the way
-   (DIRECTION.md §4: build, use, triage).
-2. **Decisions for the user:** Windows signing (DIRECTION.md §3/D2), which
-   also decides whether winget makes sense, and a Homebrew cask (§3/D4).
-3. **The next feature cycle** comes from what daily use shows, not from this
-   list. Of the candidates in DIRECTION.md §6, multi-window is the largest and
-   needs a design conversation first.
+Approved by the user on 2026-12-24, in this order. Each cycle ends with a
+release and a few weeks of daily use; defects found there come first. Sizes
+count pull requests: S is one, M two to four, L five or more. v0.11 starts after
+v0.10 is out and has been in daily use for two to four weeks; fixes do not wait.
+
+What the cycles have to make true, each proven by a test or a measurement
+before we claim it:
+
+- **Nothing changes unless you change it.** Edit one character and save: every
+  other byte is the same, also in a file with mixed line endings. Where that is
+  impossible, the app says so before saving.
+- **A doubtful guess says so.** When a second encoding also fits, you see it
+  and can switch with one click.
+- **Text does not get lost**, whether the app crashes, the user logs out, or
+  another program deletes the file.
+- **Large files work like small ones** for finding, going to a line, and
+  watching new lines arrive.
+- **You can type as soon as the window opens.** Cold start is measured on
+  ordinary macOS and Windows machines first; the target follows from that.
+
+### v0.11 — Saving without surprises
+
+- [ ] Files with mixed line endings: lines that were not edited keep the
+  ending they had. Today the app asks first, but a save still makes them all
+  the same. (M; the save path is a danger domain)
+- [ ] Encoding doubt: when several encodings decode without errors, show the
+  doubt and offer the alternatives. Known sample: the GB18030 bytes of
+  `寄生少女ゆうちゃん` are detected as EUC-JP and decode "cleanly" to other
+  characters. Reproduced with the detector alone; reproduce it in the app
+  first. (M; danger domain)
+- [ ] Non-standard byte sequences in Big5, Shift_JIS, and GBK files: find out
+  whether text that was not edited can keep its original bytes. Today the app
+  asks, then rewrites them. (M; danger domain)
+- [ ] Open a file at a line from the command line (`path:line[:column]`). (S)
+- [ ] Choose the language for highlighting by hand. (S)
+- [ ] A setting for the tab width. (S)
+- [ ] Make column selection easy to find. (S)
+- [ ] Warn before printing when only part of a large file is loaded. (S)
+
+### v0.12 — Large files that really work
+
+- [ ] Find searches the whole file, with regular expressions, and can be
+  cancelled. Today it only covers the loaded part. (M)
+- [ ] Correct line numbers after jumping into a large file. (M; danger domain)
+- [ ] Follow a growing file: add only the new part instead of reloading from
+  the top. (M; danger domain)
+- [ ] Edit files of up to about 50 MB (10 MB today), after the work that scans
+  the whole document has been made incremental. (M; danger domain)
+- [ ] Page through large UTF-16 files. (M; danger domain)
+
+### v0.13 — Compare and go back
+
+- [ ] Compare two files, or the open text with the version on disk.
+  Read-only, no merging. (M; needs a justified new dependency)
+- [ ] Keep earlier versions of saved files, up to a size limit, and restore
+  them. (M; danger domain)
+- [ ] Replace in Files supports capture groups, and every long-running job can
+  be cancelled. (S–M; danger domain)
+- [ ] Search in all open tabs. (S–M)
+
+### Later
+
+- [ ] Split view in one window. (M)
+- [ ] Multiple windows. Needs a design conversation with the user first,
+  because it changes backup, restore, and quitting. (L)
+- [ ] Try right-to-left text and displays with different scaling, then decide.
+- [ ] A new app icon to replace the default one. Deliberately last.
+
+### Outside the cycles
+
+- [ ] Publish the Windows app in the Microsoft Store as an MSIX package. Not
+  started; Windows builds stay unsigned until then (DIRECTION.md §3/D2).
+- [ ] A Homebrew cask, once there is a stable tag (DIRECTION.md §3/D4).
 
 ### Watching
 

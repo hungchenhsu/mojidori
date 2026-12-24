@@ -59,7 +59,8 @@ until 2026-07-23; do not use it in new outward-facing material.
   of them.
 - Pre-release tags and draft releases are delegated to the agent; publishing is
   not.
-- Open decisions: Windows signing (§3/D2) and distribution (§3/D4).
+- Windows signing is decided but not started (§3/D2). The other distribution
+  channels are still open (§3/D4).
 - Known operational constraints and dead ends live in
   [.claude/judgment-overlay.md](.claude/judgment-overlay.md); hard
   architectural constraints in [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -83,15 +84,22 @@ the user controls: losing it strands every installed copy on its version.
 Release tags from before the 2026-09 fix of the feed's ordering must not be
 published again (`.github/workflows/updater-json.yml`).
 
-**Open: Windows signing.** Windows builds ship unsigned, so SmartScreen warns
-on every install.
+**Decided 2026-12-24: Windows goes through the Microsoft Store, later.** The
+package format is MSIX. Until then Windows builds ship unsigned, v0.10
+included: SmartScreen warns on every install, and the README explains what to
+click.
 
-- Azure Trusted Signing: a subscription of roughly US$10 a month with identity
-  validation. Recommended. Check the current price and which countries it
-  accepts before deciding.
-- An OV certificate: roughly US$100–300 a year, and SmartScreen keeps warning
-  until the certificate has a reputation.
-- Stay unsigned and keep the instructions in the README.
+- Why the Store: Microsoft signs an MSIX package, registration is free, and
+  users see no SmartScreen warning (checked on 2026-12-24). An EXE or MSI in
+  the Store must bring its own certificate.
+- What it takes: Tauri does not build MSIX, so this needs a packaging step, a
+  build without the built-in updater, and a check that settings, backups, and
+  file associations work inside the package. The user registers the developer
+  account.
+- The download on GitHub stays unsigned. Whether a signed Store build beside it
+  is enough for 1.0 (§4/P4) is still to be decided.
+- Not now: SignPath Foundation and OSSign sign open-source projects for free,
+  but both want evidence that a project is known or has users.
 
 ### D3 — Going public
 
@@ -101,18 +109,19 @@ decision.
 
 ### D4 — Distribution channels
 
-Staged; each stage only after the previous is stable:
+Staged; each stage only after the previous is stable. The Microsoft Store is
+the exception: it only needs v0.10 to be out, because 1.0 depends on signing.
 
 1. **GitHub Releases** (already working via the tag pipeline) — always the
    canonical source.
 2. **Homebrew cask** (macOS) — a pull request to homebrew-cask once there is
    a stable tag.
-3. **winget** (Windows) — needs a signed installer for a good experience;
-   manifest PR to microsoft/winget-pkgs.
-4. **Deliberately skipped for now:** Mac App Store (sandboxing conflicts
-   with "open any file anywhere" and file-association UX), Microsoft
-   Store (revisit only if user demand appears), Linux repos (Tier 2 —
-   the release pipeline builds nothing for Linux; packaging is
+3. **Microsoft Store** (Windows) — decided, as an MSIX package (D2).
+4. **winget** (Windows) — manifest PR to microsoft/winget-pkgs. Its published
+   rules do not ask for a signature; try it with an unsigned installer.
+5. **Deliberately skipped for now:** Mac App Store (sandboxing conflicts
+   with "open any file anywhere" and file-association UX), Linux repos
+   (Tier 2 — the release pipeline builds nothing for Linux; packaging is
    community-welcome, not roadmap).
 
 ## 4. Phase plan
@@ -239,7 +248,7 @@ triage promotes items into ROADMAP.md.
 ### Needs a design conversation with the user first
 
 - **Multi-window** (session model, hot-exit interaction, menu focus —
-  known to need discussion since 2026-06).
+  known to need discussion since 2026-06). In ROADMAP.md under "Later".
 - **Autosave-to-disk option** — *declined 2026-07-10* (hot exit already
   protects against loss); revisit only on user request.
 
