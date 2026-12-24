@@ -1685,6 +1685,7 @@ pub fn run() {
             menu::retitle_menu,
             menu::palette_commands,
             menu::menu_shortcuts,
+            menu::open_menu_by_key,
             take_pending_files,
             print_window,
             chunk::read_document_chunk,

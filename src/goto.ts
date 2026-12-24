@@ -71,6 +71,7 @@ export function showGoToLine(
   // virtual keyboards on mobile/tablet WebViews typically don't offer.
   input.inputMode = "text";
   input.placeholder = t("goto.placeholder");
+  input.setAttribute("aria-label", t("goto.placeholder"));
   panel.appendChild(input);
 
   const hint = document.createElement("div");

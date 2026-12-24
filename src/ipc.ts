@@ -653,6 +653,11 @@ export function menuShortcuts(): Promise<[string, string][]> {
   return invoke<[string, string][]>("menu_shortcuts");
 }
 
+/** Open a menu of the Windows menu bar by its access key. */
+export function openMenuByKey(key: string): Promise<void> {
+  return invoke("open_menu_by_key", { key });
+}
+
 /** Names of the app's own files (such as preferences) that couldn't be read
  *  at startup and were renamed, so nothing overwrites them. */
 export function takeDamagedFiles(): Promise<string[]> {

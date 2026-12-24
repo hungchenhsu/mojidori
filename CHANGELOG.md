@@ -47,7 +47,8 @@ Semantic Versioning compatibility guarantees.
 
 ### Accessibility
 
-- Screen readers have a name for the text area.
+- Screen readers have a name for the text area and for the field in Go to Line.
+- Windows: Alt+F, Alt+E, and Alt+V open the File, Edit, and View menus.
 - Search matches show their text in the normal text color, and the line with
   the cursor has a fainter tint, so comments and other colored text stay
   readable. Two syntax colors in the Paper theme are slightly darker.
@@ -85,6 +86,8 @@ Semantic Versioning compatibility guarantees.
   overwrite a file, except display settings and quitting. Close Tab, for
   example, asked twice when its shortcut was pressed twice.
 - Escape closes Find in Files also while a button has the focus.
+- macOS: the shortcut for Word Wrap is now Cmd+Option+Z. Option+Z typed a
+  character instead.
 - Quitting from the Dock or the app switcher on macOS, and logging out, no
   longer skip the hot-exit backup (#412).
 - When another program renames an open file within its folder, the tab

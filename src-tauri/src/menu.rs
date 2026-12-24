@@ -421,6 +421,11 @@ const ACCELERATORS: &[(&str, &str)] = &[
     ("find_in_files", "CmdOrCtrl+Shift+F"),
     ("goto_line", "CmdOrCtrl+L"),
     ("command_palette", "CmdOrCtrl+Shift+P"),
+    // On macOS the menu gets no shortcut with Option alone: Option types
+    // characters, for example a Polish letter with Z.
+    #[cfg(target_os = "macos")]
+    ("word_wrap", "CmdOrCtrl+Alt+Z"),
+    #[cfg(not(target_os = "macos"))]
     ("word_wrap", "Alt+Z"),
     ("zoom_in", "CmdOrCtrl+="),
     ("zoom_out", "CmdOrCtrl+-"),
@@ -456,6 +461,28 @@ fn label(id: &str, lang: &str) -> &'static str {
         "ja" => ja,
         "zh-CN" => zh_cn,
         _ => en,
+    }
+}
+
+/// The title of a menu in the menu bar. On Windows it gets the usual access
+/// key, so that Alt+F opens File.
+fn bar_label(id: &str, lang: &str) -> String {
+    let title = label(id, lang);
+    if cfg!(target_os = "windows") {
+        with_access_key(id, title)
+    } else {
+        title.to_string()
+    }
+}
+
+/// `&` marks the access key. A title that doesn't start with it gets it in
+/// brackets, as Windows does in Chinese and Japanese.
+fn with_access_key(id: &str, title: &str) -> String {
+    let key = id[..1].to_uppercase();
+    if title.starts_with(&key) {
+        format!("&{title}")
+    } else {
+        format!("{title}(&{key})")
     }
 }
 
@@ -503,7 +530,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let lang = resolve_lang(&crate::prefs::current(app).language);
     let l = |id: &str| label(id, &lang);
 
-    let file = SubmenuBuilder::with_id(app, "file", l("file"))
+    let file = SubmenuBuilder::with_id(app, "file", bar_label("file", &lang))
         .item(
             &MenuItemBuilder::with_id("new_tab", l("new_tab"))
                 .accelerator(accel("new_tab"))
@@ -666,7 +693,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     // On macOS an Edit menu is required for clipboard and undo shortcuts to
     // reach the WebView at all; CodeMirror picks the actions up through
     // beforeinput. On other platforms it is a convenience.
-    let edit = SubmenuBuilder::with_id(app, "edit", l("edit"))
+    let edit = SubmenuBuilder::with_id(app, "edit", bar_label("edit", &lang))
         .undo()
         .redo()
         .separator()
@@ -822,7 +849,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .build()?;
 
     let current_prefs = crate::prefs::current(app);
-    let view = SubmenuBuilder::with_id(app, "view", l("view"))
+    let view = SubmenuBuilder::with_id(app, "view", bar_label("view", &lang))
         .item(
             // Command Palette: Mod+Shift+P opens a
             // fuzzy-searchable overlay (src/palette.ts) over every
@@ -1067,7 +1094,8 @@ pub fn retitle_menu<R: Runtime>(app: AppHandle<R>, locale: String) -> Result<(),
     let l = |id: &str| label(id, &locale);
 
     if let Some(file) = menu.get("file").and_then(|item| item.as_submenu().cloned()) {
-        file.set_text(l("file")).map_err(|e| e.to_string())?;
+        file.set_text(bar_label("file", &locale))
+            .map_err(|e| e.to_string())?;
         for id in [
             "new_tab",
             "open",
@@ -1090,7 +1118,8 @@ pub fn retitle_menu<R: Runtime>(app: AppHandle<R>, locale: String) -> Result<(),
     }
 
     if let Some(edit) = menu.get("edit").and_then(|item| item.as_submenu().cloned()) {
-        edit.set_text(l("edit")).map_err(|e| e.to_string())?;
+        edit.set_text(bar_label("edit", &locale))
+            .map_err(|e| e.to_string())?;
         for id in [
             "select_next_occurrence",
             "select_all_occurrences",
@@ -1150,7 +1179,8 @@ pub fn retitle_menu<R: Runtime>(app: AppHandle<R>, locale: String) -> Result<(),
     }
 
     if let Some(view) = menu.get("view").and_then(|item| item.as_submenu().cloned()) {
-        view.set_text(l("view")).map_err(|e| e.to_string())?;
+        view.set_text(bar_label("view", &locale))
+            .map_err(|e| e.to_string())?;
         if let Some(item) = view
             .get("command_palette")
             .and_then(|item| item.as_menuitem().cloned())
@@ -1292,12 +1322,43 @@ pub fn menu_shortcuts() -> &'static [(&'static str, &'static str)] {
     ACCELERATORS
 }
 
+/// Open the menu bar's menu with this access key. While the page has the
+/// keyboard focus, Windows doesn't see Alt with a letter (src/shortcuts.ts).
+#[tauri::command]
+pub fn open_menu_by_key(window: tauri::WebviewWindow, key: char) {
+    #[cfg(target_os = "windows")]
+    {
+        use std::ffi::c_void;
+        #[link(name = "user32")]
+        extern "system" {
+            fn PostMessageW(window: *mut c_void, message: u32, wparam: usize, lparam: isize)
+                -> i32;
+        }
+        const WM_SYSCOMMAND: u32 = 0x0112;
+        const SC_KEYMENU: usize = 0xF100;
+        if let Ok(handle) = window.hwnd() {
+            // SAFETY: only queues a message; a window that is gone fails it.
+            unsafe { PostMessageW(handle.0, WM_SYSCOMMAND, SC_KEYMENU, key as isize) };
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    let _ = (window, key);
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
-        accelerator, label, palette_commands, resolve_lang, ACCELERATORS, LABELS,
+        accelerator, label, palette_commands, resolve_lang, with_access_key, ACCELERATORS, LABELS,
         PALETTE_EXCLUDED_IDS, THEME_IDS,
     };
+
+    #[test]
+    fn menu_bar_titles_get_their_access_key() {
+        assert_eq!(with_access_key("file", label("file", "en")), "&File");
+        assert_eq!(with_access_key("view", label("view", "en")), "&View");
+        assert_eq!(with_access_key("file", label("file", "zh-TW")), "檔案(&F)");
+        assert_eq!(with_access_key("edit", label("edit", "ja")), "編集(&E)");
+    }
 
     #[test]
     fn accelerators_are_unique_and_name_real_menu_items() {
@@ -1373,7 +1434,10 @@ mod tests {
             find("find_in_files").accelerator.as_deref(),
             Some("CmdOrCtrl+Shift+F")
         );
-        assert_eq!(find("word_wrap").accelerator.as_deref(), Some("Alt+Z"));
+        assert_eq!(
+            find("word_wrap").accelerator.as_deref(),
+            accelerator("word_wrap")
+        );
         assert_eq!(find("sort_lines").accelerator, None);
     }
 

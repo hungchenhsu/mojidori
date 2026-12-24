@@ -37,3 +37,11 @@ export function commandForKey(
   }
   return null;
 }
+
+/** The access key of a menu in the menu bar (menu.rs `with_access_key`) that
+ *  was pressed with Alt, or null. */
+export function menuBarKey(press: KeyPress): string | null {
+  if (!press.altKey || press.ctrlKey || press.shiftKey || press.metaKey) return null;
+  const key = String.fromCharCode(press.keyCode).toLowerCase();
+  return ["f", "e", "v"].includes(key) ? key : null;
+}
