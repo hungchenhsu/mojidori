@@ -134,7 +134,8 @@ before we claim it:
 
 ### Outside the cycles
 
-- [ ] Windows signing at no cost: see DIRECTION.md §3/D2.
+- [ ] Publish the Windows app in the Microsoft Store as an MSIX package. Not
+  started; Windows builds stay unsigned until then (DIRECTION.md §3/D2).
 - [ ] A Homebrew cask, once there is a stable tag (DIRECTION.md §3/D4).
 
 ### Watching

@@ -59,7 +59,8 @@ until 2026-07-23; do not use it in new outward-facing material.
   of them.
 - Pre-release tags and draft releases are delegated to the agent; publishing is
   not.
-- Open decisions: Windows signing (§3/D2) and distribution (§3/D4).
+- Windows signing is decided but not started (§3/D2). The other distribution
+  channels are still open (§3/D4).
 - Known operational constraints and dead ends live in
   [.claude/judgment-overlay.md](.claude/judgment-overlay.md); hard
   architectural constraints in [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -83,27 +84,22 @@ the user controls: losing it strands every installed copy on its version.
 Release tags from before the 2026-09 fix of the feed's ordering must not be
 published again (`.github/workflows/updater-json.yml`).
 
-**Open: Windows signing.** Windows builds ship unsigned, so SmartScreen warns
-on every install. Only free routes are considered for now (user decision,
-2026-12-24). v0.10 does not wait for a signature, and the README keeps its
-instructions. The routes, checked on 2026-12-24:
+**Decided 2026-12-24: Windows goes through the Microsoft Store, later.** The
+package format is MSIX. Until then Windows builds ship unsigned, v0.10
+included: SmartScreen warns on every install, and the README explains what to
+click.
 
-- **Microsoft Store, as an MSIX package** (recommended). Microsoft signs the
-  package, registration is free, and users see no SmartScreen warning. An EXE
-  or MSI in the Store must bring its own certificate. Tauri does not build
-  MSIX, so this needs a packaging step, a build without the built-in updater,
-  and a check that settings, backups, and file associations work inside the
-  package. The download on GitHub stays unsigned.
-- **SignPath Foundation** or **OSSign.** Free for open-source projects and
-  signed with their certificate, so the publisher shown is not us. Both want
-  evidence that a project is known or has users, so applying makes sense once
-  others use and mention Mojidori. SignPath is the established one; OSSign is
-  small and young.
-
-A signature alone does not remove the warning: SmartScreen also waits for a
-reputation to build up. Only the Store route avoids it from the start.
-Whether a signed Store build beside an unsigned download is enough for 1.0
-(§4/P4) is still to be decided.
+- Why the Store: Microsoft signs an MSIX package, registration is free, and
+  users see no SmartScreen warning (checked on 2026-12-24). An EXE or MSI in
+  the Store must bring its own certificate.
+- What it takes: Tauri does not build MSIX, so this needs a packaging step, a
+  build without the built-in updater, and a check that settings, backups, and
+  file associations work inside the package. The user registers the developer
+  account.
+- The download on GitHub stays unsigned. Whether a signed Store build beside it
+  is enough for 1.0 (§4/P4) is still to be decided.
+- Not now: SignPath Foundation and OSSign sign open-source projects for free,
+  but both want evidence that a project is known or has users.
 
 ### D3 — Going public
 
@@ -120,7 +116,7 @@ the exception: it only needs v0.10 to be out, because 1.0 depends on signing.
    canonical source.
 2. **Homebrew cask** (macOS) — a pull request to homebrew-cask once there is
    a stable tag.
-3. **Microsoft Store** (Windows) — the free way to a signed build (D2).
+3. **Microsoft Store** (Windows) — decided, as an MSIX package (D2).
 4. **winget** (Windows) — manifest PR to microsoft/winget-pkgs. Its published
    rules do not ask for a signature; try it with an unsigned installer.
 5. **Deliberately skipped for now:** Mac App Store (sandboxing conflicts
