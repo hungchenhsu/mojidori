@@ -421,6 +421,11 @@ const ACCELERATORS: &[(&str, &str)] = &[
     ("find_in_files", "CmdOrCtrl+Shift+F"),
     ("goto_line", "CmdOrCtrl+L"),
     ("command_palette", "CmdOrCtrl+Shift+P"),
+    // On macOS the menu gets no shortcut with Option alone: Option types
+    // characters, for example a Polish letter with Z.
+    #[cfg(target_os = "macos")]
+    ("word_wrap", "CmdOrCtrl+Alt+Z"),
+    #[cfg(not(target_os = "macos"))]
     ("word_wrap", "Alt+Z"),
     ("zoom_in", "CmdOrCtrl+="),
     ("zoom_out", "CmdOrCtrl+-"),
@@ -1317,6 +1322,29 @@ pub fn menu_shortcuts() -> &'static [(&'static str, &'static str)] {
     ACCELERATORS
 }
 
+/// Open the menu bar's menu with this access key. While the page has the
+/// keyboard focus, Windows doesn't see Alt with a letter (src/shortcuts.ts).
+#[tauri::command]
+pub fn open_menu_by_key(window: tauri::WebviewWindow, key: char) {
+    #[cfg(target_os = "windows")]
+    {
+        use std::ffi::c_void;
+        #[link(name = "user32")]
+        extern "system" {
+            fn PostMessageW(window: *mut c_void, message: u32, wparam: usize, lparam: isize)
+                -> i32;
+        }
+        const WM_SYSCOMMAND: u32 = 0x0112;
+        const SC_KEYMENU: usize = 0xF100;
+        if let Ok(handle) = window.hwnd() {
+            // SAFETY: only queues a message; a window that is gone fails it.
+            unsafe { PostMessageW(handle.0, WM_SYSCOMMAND, SC_KEYMENU, key as isize) };
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    let _ = (window, key);
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -1406,7 +1434,10 @@ mod tests {
             find("find_in_files").accelerator.as_deref(),
             Some("CmdOrCtrl+Shift+F")
         );
-        assert_eq!(find("word_wrap").accelerator.as_deref(), Some("Alt+Z"));
+        assert_eq!(
+            find("word_wrap").accelerator.as_deref(),
+            accelerator("word_wrap")
+        );
         assert_eq!(find("sort_lines").accelerator, None);
     }
 

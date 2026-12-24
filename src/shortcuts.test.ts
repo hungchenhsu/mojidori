@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { commandForKey, type KeyPress } from "./shortcuts";
+import { commandForKey, menuBarKey, type KeyPress } from "./shortcuts";
 
 const press = (keyCode: number, modifiers = ""): KeyPress => ({
   keyCode,
@@ -46,5 +46,16 @@ describe("commandForKey", () => {
     for (const [, accelerator] of commands) {
       expect(accelerator).toMatch(/^(CmdOrCtrl\+)?(Alt\+)?(Shift\+)?[A-Z0-9=,-]$/);
     }
+  });
+});
+
+describe("menuBarKey", () => {
+  it("knows the access keys of the menu bar, with Alt alone", () => {
+    expect(menuBarKey(press(code("F"), "A"))).toBe("f");
+    expect(menuBarKey(press(code("E"), "A"))).toBe("e");
+    expect(menuBarKey(press(code("V"), "A"))).toBe("v");
+    expect(menuBarKey(press(code("Z"), "A"))).toBeNull();
+    expect(menuBarKey(press(code("F")))).toBeNull();
+    expect(menuBarKey(press(code("F"), "CA"))).toBeNull();
   });
 });

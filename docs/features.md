@@ -361,7 +361,7 @@ above.
 | Action | macOS | Windows/Linux |
 | --- | --- | --- |
 | Command Palette… | `⇧⌘P` | `Ctrl+Shift+P` |
-| Word Wrap | `⌥Z` | `Alt+Z` |
+| Word Wrap | `⌥⌘Z` | `Alt+Z` |
 | Fold All *(editor default)* | `⌃⌥[` | `Ctrl+Alt+[` |
 | Unfold All *(editor default)* | `⌃⌥]` | `Ctrl+Alt+]` |
 | Zoom In | `⌘=` | `Ctrl+=` |

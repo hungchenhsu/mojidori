@@ -46,6 +46,7 @@ import {
   openDocument,
   openfileProbePath,
   menuShortcuts,
+  openMenuByKey,
   paletteCommands,
   printWindow,
   readDocumentChunk,
@@ -110,7 +111,7 @@ import {
 import { commonLineEnding, showMixedLineEndingChoice } from "./mixedeol";
 import { confirmRename } from "./renamefollow";
 import { showStaleFileConfirm } from "./stalefile";
-import { commandForKey } from "./shortcuts";
+import { commandForKey, menuBarKey } from "./shortcuts";
 import { showDetectionCard } from "./detectcard";
 import { showDocumentInfo } from "./docinfo";
 import { showFindInFiles } from "./findinfiles";
@@ -3916,6 +3917,13 @@ if (navigator.userAgent.includes("Windows")) {
   window.addEventListener(
     "keydown",
     (event) => {
+      const menu = menuBarKey(event);
+      if (menu !== null) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        void openMenuByKey(menu);
+        return;
+      }
       const id = commandForKey(event, shortcuts);
       if (id === null) return;
       event.preventDefault();

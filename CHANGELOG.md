@@ -86,6 +86,8 @@ Semantic Versioning compatibility guarantees.
   overwrite a file, except display settings and quitting. Close Tab, for
   example, asked twice when its shortcut was pressed twice.
 - Escape closes Find in Files also while a button has the focus.
+- macOS: the shortcut for Word Wrap is now Cmd+Option+Z. Option+Z typed a
+  character instead.
 - Quitting from the Dock or the app switcher on macOS, and logging out, no
   longer skip the hot-exit backup (#412).
 - When another program renames an open file within its folder, the tab
