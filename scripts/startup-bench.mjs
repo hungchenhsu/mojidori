@@ -31,14 +31,11 @@
 // Windows path (src-tauri\target\release\mojidori.exe) is implemented but
 // not locally verified in this change — noted in the PR description.
 //
-// Dead end (2026-07-10): running this in CI does not work. On GitHub's
-// macOS runners the WKWebView never begins loading the page — the probe
-// checkpoints show native setup completing in ~1.7s and then nothing;
-// on_page_load Started never fires, so frontend JS never runs and no
-// startup_ms line is ever printed. An Aqua session was present, the
-// console was owned by the runner user, and ad-hoc codesigning did not
-// help; root cause undetermined. The same silence occurs locally when
-// the screen is locked. Run this on an unlocked, interactive desktop.
+// Not in CI: on 2026-07-10 GitHub's macOS runners never began loading the
+// page, so no startup_ms line was printed. On 2026-12-24 the packaged app did
+// load there, but this script has not been retried, and its times would vary
+// with the runner. Nothing is printed locally either while the screen is
+// locked. Run this on an unlocked, interactive desktop.
 
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync } from "node:fs";

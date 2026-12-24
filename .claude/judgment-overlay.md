@@ -1,4 +1,4 @@
-# Judgment overlay: Mojidori (last verified 2026-12-23)
+# Judgment overlay: Mojidori (last verified 2026-12-24)
 
 Repo-specific judgment: caution domains, verification, permissions, and where
 lessons go. The root [CLAUDE.md](../CLAUDE.md) points here; generic rules live
@@ -120,9 +120,19 @@ note in CLAUDE.md first.
 
 **CI and GitHub**
 
-- GitHub's macOS runners never start loading a page in WKWebView, so the
-  startup benchmark cannot run there. Run it on an unlocked local desktop and
-  don't try to move it to CI again (PR #38).
+- GitHub's macOS runners load the packaged app's page since at least
+  2026-12-24; in July they did not (PR #38). They also accept key presses and
+  accessibility calls, so a throwaway branch with its own workflow can drive
+  the packaged app on macOS as well as Windows, without needing anyone's
+  desktop. The startup benchmark has not been retried there; its times would
+  vary with the runner.
+- When driving the app on a runner, wait for the editor to appear before the
+  first key press, and move the window inside the 1024x768 screen: keys sent
+  too early are lost, and a click on a covered button hits the taskbar.
+  The first Explorer window of a Windows session opens the folder without
+  selecting the file, also for `explorer /select,`; judge Reveal by a later one.
+  On macOS runners, telling Finder by AppleScript to open a file fails for
+  TextEdit too; select the file with `open -R` and press Cmd+O instead.
 - `gh pr checks --watch` right after opening a PR prints "no checks reported"
   and exits 0. Wait until checks are registered (PR #5 merged without CI this
   way).

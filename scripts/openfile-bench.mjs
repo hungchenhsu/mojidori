@@ -61,12 +61,9 @@
 // Windows path (src-tauri\target\release\mojidori.exe) is implemented but not
 // locally verified in this change, matching startup-bench's own caveat.
 //
-// Dead end (2026-07-10, inherited from startup-bench — see that script's
-// header): running this in CI does not work. On GitHub's macOS runners the
-// WKWebView never begins loading the page, so frontend JS never runs and
-// no report line is ever printed; the same silence occurs locally when the
-// screen is locked. This script must never be added to CI. Run it on an
-// unlocked, interactive desktop.
+// Not in CI, for the reasons in startup-bench's header. Nothing is printed
+// while the screen is locked either. Run it on an unlocked, interactive
+// desktop.
 //
 // Agent operating note (2026-07-15): actually launching this script spawns
 // the Mojidori binary, which opens a real GUI window (WKWebView / WebView2).
