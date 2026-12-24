@@ -3425,7 +3425,7 @@ function showEncodingMenu(anchor: HTMLElement): void {
       disabled: doc.truncated,
       action: () => showMojibakeRepairWizard(),
     },
-  ]);
+  ], t("docinfo.labelEncoding"));
 }
 
 function showDecodeWarningMenu(anchor: HTMLElement): void {
@@ -3447,7 +3447,7 @@ function showDecodeWarningMenu(anchor: HTMLElement): void {
       disabled: doc.truncated,
       action: () => showMojibakeRepairWizard(),
     },
-  ]);
+  ], anchor.textContent ?? "");
 }
 
 function showLineEndingMenu(anchor: HTMLElement): void {
@@ -3477,7 +3477,7 @@ function showLineEndingMenu(anchor: HTMLElement): void {
       disabled,
       action: () => setLineEnding("CR"),
     },
-  ]);
+  ], t("docinfo.labelLineEnding"));
 }
 
 /** Tab-strip right-click menu ("Tab context menu"):
@@ -3550,7 +3550,7 @@ function showTabContextMenu(id: number, anchor: HTMLElement): void {
         }
       },
     },
-  ]);
+  ], doc.title);
 }
 
 /** Open the character-inspector popup for the
