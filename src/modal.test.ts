@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { showCloseConfirm } from "./confirm";
 import { themeChoices } from "./preferences";
-import { installModal, isQuestionOpen, runsDuringQuestion, tabbableIn } from "./modal";
+import { duringSystemQuestion, installModal, isQuestionOpen, runsDuringQuestion, tabbableIn } from "./modal";
 
 function flushObservers(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
@@ -273,6 +273,18 @@ describe("installModal", () => {
     expect(isQuestionOpen()).toBe(true);
     document.querySelector<HTMLButtonElement>(".confirm-primary")!.click();
     await choice;
+    expect(isQuestionOpen()).toBe(false);
+  });
+
+  it("counts a system question until it is answered, also when it fails", async () => {
+    let answer!: (value: boolean) => void;
+    const asked = duringSystemQuestion(() => new Promise<boolean>((resolve) => (answer = resolve)));
+    expect(isQuestionOpen()).toBe(true);
+    answer(true);
+    await expect(asked).resolves.toBe(true);
+    expect(isQuestionOpen()).toBe(false);
+
+    await expect(duringSystemQuestion(() => Promise.reject(new Error("no")))).rejects.toThrow("no");
     expect(isQuestionOpen()).toBe(false);
   });
 

@@ -69,10 +69,27 @@ export function tabbableIn(root: HTMLElement): HTMLElement[] {
   return result;
 }
 
-/** Whether a question of the app's own (not a system dialog) is waiting for
- *  an answer. */
+/** System questions waiting for an answer. On macOS they are sheets, which
+ *  leave the menu and its shortcuts working. */
+let systemQuestions = 0;
+
+/** Count a system question as open until it is answered. */
+export async function duringSystemQuestion<T>(ask: () => Promise<T>): Promise<T> {
+  systemQuestions += 1;
+  try {
+    return await ask();
+  } finally {
+    systemQuestions -= 1;
+  }
+}
+
+/** Whether a question, the app's own or the system's, is waiting for an
+ *  answer. */
 export function isQuestionOpen(): boolean {
-  return document.querySelector('[role="alertdialog"][aria-modal="true"]') !== null;
+  return (
+    systemQuestions > 0 ||
+    document.querySelector('[role="alertdialog"][aria-modal="true"]') !== null
+  );
 }
 
 const RUNS_DURING_QUESTION = new Set([

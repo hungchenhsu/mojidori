@@ -133,7 +133,7 @@ import {
   uniqueLines,
   upperCase,
 } from "./lineops";
-import { isQuestionOpen, runsDuringQuestion } from "./modal";
+import { duringSystemQuestion, isQuestionOpen, runsDuringQuestion } from "./modal";
 import { isConfirmedMissing } from "./missingondisk";
 import { isMojibakeSnapshotStale, showMojibakeWizard } from "./mojibake";
 import { planNormalization, type NormalizeForm } from "./normalize";
@@ -2427,7 +2427,8 @@ async function runSaveFlow(doc: Doc, saveAs: boolean): Promise<SaveFlowResult> {
     // reproduces exactly the P1-adjacent build break that would be, not a
     // cosmetic style choice.
     try {
-      path = await saveDialog({ defaultPath: path ?? doc.title });
+      const defaultPath = path ?? doc.title;
+      path = await duringSystemQuestion(() => saveDialog({ defaultPath }));
     } catch (error) {
       await reportSaveFailureBestEffort(error);
       return { written: false, stale: false };
