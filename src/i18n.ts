@@ -33,7 +33,7 @@ export interface Messages {
   "tabs.listAria": string;
   "tabs.unsavedAria": (title: string) => string;
 
-  // Tab-strip right-click menu (ROADMAP.md Track C "Tab context menu");
+  // Tab-strip right-click menu ("Tab context menu");
   // see main.ts's showTabContextMenu. Reveal has two platform-variant
   // labels rather than one neutral string — chosen to match each OS's own
   // familiar terminology (macOS Finder / Windows File Explorer), same as
@@ -50,8 +50,8 @@ export interface Messages {
   "statusbar.encodingWithBom": (encoding: string) => string;
   "statusbar.readonlyPreview": (size: string) => string;
   "statusbar.userReadOnly": string;
-  /** Shown when doc.missingOnDisk is set (ROADMAP.md v0.7 Track V
-   *  "external delete/rename visibility") — a reload attempt already
+  /** Shown when doc.missingOnDisk is set ("external delete/rename
+   *  visibility") — a reload attempt already
    *  confirmed this doc's file no longer exists on disk (see main.ts's
    *  markMissingIfConfirmed / missingondisk.ts's isConfirmedMissing).
    *  Purely informational: the buffer is untouched and dirty-state is
@@ -107,7 +107,7 @@ export interface Messages {
   "detectcard.detectionBoundaryNote": (encoding: string) => string;
   "detectcard.truncatedSampleNote": string;
 
-  // Document Info dialog (File menu; ROADMAP.md v0.6 E1) — a read-only
+  // Document Info dialog (File menu) — a read-only
   // "file trust surface." See src/docinfo.ts's module doc comment for the
   // untitled-tab reduced-content decision and the section-independent
   // error-handling design these keys back.
@@ -152,7 +152,7 @@ export interface Messages {
   ) => string;
   "findInFiles.scanErrorsSummary": (count: number) => string;
 
-  // Replace-in-files (ROADMAP.md v0.5 Track S, frontend item): the dry-run
+  // Replace-in-files: the dry-run
   // preview + destructive confirm + result summary layered on top of the
   // find-in-files panel above. Kept in this same "findInFiles." namespace
   // rather than a new prefix — it's an extension of the one panel, not a
@@ -186,7 +186,7 @@ export interface Messages {
   "findInFiles.skipReasonIoError": string;
   "findInFiles.replaceExecuteButton": (count: number) => string;
   "findInFiles.replaceConfirmMessage": (fileCount: number, matchCount: number) => string;
-  /** S1-reviewed app semantics (ROADMAP.md Track S): an unmappable
+  /** App semantics: an unmappable
    *  replacement character is never rejected outright, it is written as a
    *  literal HTML numeric character reference (`&#NNNN;`) by
    *  `encoding_rs`'s encoder (src-tauri/src/streamcodec.rs's `encode_chunk`
@@ -223,7 +223,7 @@ export interface Messages {
   "quickOpen.noRecent": string;
   "quickOpen.noMatches": string;
 
-  // Command Palette (Mod+Shift+P; ROADMAP.md v0.6 C1) — see src/palette.ts.
+  // Command Palette (Mod+Shift+P) — see src/palette.ts.
   // The command labels themselves come from menu.rs's own LABELS table
   // (fetched via ipc.ts's paletteCommands), not this dictionary — this
   // module owns only the palette's own chrome text, same split as every
@@ -366,7 +366,7 @@ export interface Messages {
   "dialog.reload": string;
   /** Shown instead of dialog.fileChangedMessage's own reload/cancel
    *  confirm when handleExternalChange already knows this doc's file is
-   *  gone (doc.missingOnDisk — ROADMAP.md v0.7 Track V): a "Reload?"
+   *  gone (doc.missingOnDisk): a "Reload?"
    *  question is misleading once Reload is known to be a silent no-op, so
    *  this is a single-button (messageDialog, not confirmDialog)
    *  acknowledgement instead. */
@@ -380,7 +380,7 @@ export interface Messages {
   "dialog.readonlyPreviewMessage": (title: string) => string;
   "dialog.userReadOnlyTitle": string;
   "dialog.userReadOnlyMessage": (title: string) => string;
-  // Update-install freeze (ROADMAP.md D2, Codex re-review of PR #309) —
+  // Update-install freeze (Codex re-review of PR #309) —
   // main.ts's blockedByReadOnly, checked before the truncated/userReadOnly
   // cases above since it's an app-wide condition unrelated to this
   // specific doc. See tabs.ts's canMutateDocument doc comment.
@@ -390,8 +390,8 @@ export interface Messages {
   "dialog.lossyEncodingTitle": string;
   "dialog.lossyEncodingMessage": (encoding: string, count: number) => string;
   "dialog.lossyEncodingConfirm": string;
-  /** One line per sample in the lossy-save preview dialog (ROADMAP.md v0.4
-   *  Track A "Lossy-save character preview"): `display` is the Rust-
+  /** One line per sample in the lossy-save preview dialog ("Lossy-save
+   *  character preview"): `display` is the Rust-
    *  formatted "char (U+XXXX)" text (src-tauri/src/normalize.rs's
    *  `format_sample`, shared with `dialog.normalizeUnrepresentableMessage`'s
    *  samples), `line`/`column` are 1-based and localized the same way
@@ -446,7 +446,7 @@ export interface Messages {
   "dialog.lineIndexFailedTitle": string;
   "dialog.bookmarkNeedsGotoTitle": string;
   "dialog.bookmarkNeedsGotoMessage": string;
-  // ROADMAP.md v0.9 C2 (issue #292's optional follow-up): shown after
+  // Issue #292's optional follow-up: shown after
   // Replace/Replace All in Selection only when at least one on-screen
   // highlighted match was skipped for not being NFKD-`precise` (see
   // replacescope.ts's module header) — see
@@ -535,8 +535,7 @@ export interface Messages {
   "encoding.windows874": string;
   "encoding.macintosh": string;
 
-  // Encoding picker filter (ROADMAP.md v0.7 Track C encoding-picker alias
-  // search) — popup.ts's showFilterableMenu chrome text, same split as
+  // Encoding picker filter (alias search) — popup.ts's showFilterableMenu chrome text, same split as
   // palette.searchPlaceholder/noResults above (the matched choices'
   // `label`s come from the encoding.* keys above, not this pair).
   "encodingPicker.searchPlaceholder": string;
@@ -549,7 +548,7 @@ export interface Messages {
   "encoding.group.cyrillic": string;
   "encoding.group.other": string;
 
-  // Auto-update (ROADMAP.md D2) — src/updater.ts's checkForUpdatesAndPrompt.
+  // Auto-update — src/updater.ts's checkForUpdatesAndPrompt.
   // availableMessage's "backed up automatically" clause is only true
   // because updater.ts's flushForExit call actually runs before relaunch
   // (see UpdaterDeps' doc comment there) — keep this wording in sync with
@@ -579,8 +578,8 @@ export interface Messages {
   "updater.checkErrorTitle": string;
   "updater.checkErrorMessage": string;
   // Shown when a manual "Check for Updates…" click lands while another
-  // check (background or manual) is already running (ROADMAP.md D2,
-  // Codex re-review of PR #309's in-flight guard).
+  // check (background or manual) is already running (Codex re-review of PR
+  // #309's in-flight guard).
   "updater.checkInProgressTitle": string;
   "updater.checkInProgressMessage": string;
   "updater.upToDateTitle": string;

@@ -4,7 +4,7 @@
 // a function (not a static const) and must be recomputed after a locale
 // change — see main.ts's onLocaleChange subscription.
 //
-// Sync mirror (ROADMAP.md v0.5 Track E1): src-tauri/src/fuzz_roundtrip.rs's
+// Sync mirror: src-tauri/src/fuzz_roundtrip.rs's
 // `ALL_ENCODING_LABELS` constant lists these same `value`s (the UTF-8-with-
 // BOM variant collapsed into plain "UTF-8", since it's the same underlying
 // `Encoding`), and that file's `frontend_whitelist_labels_resolve_and_are_
@@ -32,9 +32,9 @@
 //   decode/encode target, and `encoding_rs` never auto-detects it either.
 import { t } from "./i18n";
 
-// Group taxonomy for the picker UX (ROADMAP.md v0.5 Track E2): once E1 grew
-// the flat list to 27 entries, scanning it became the bottleneck, so choices
-// are bucketed into a handful of groups a user can recognize at a glance.
+// Group taxonomy for the picker UX: once the flat list grew to
+// 27 entries, scanning it became the bottleneck, so choices are bucketed into
+// a handful of groups a user can recognize at a glance.
 // This is a *mental-model* grouping, not a linguistically rigorous charset
 // classification — e.g. "Other" is deliberately a catch-all for anything
 // that isn't Unicode/East Asian/Western/Central European/Cyrillic, rather
@@ -178,7 +178,7 @@ export function encodingChoices(): EncodingChoice[] {
   ];
 }
 
-// Detection-boundary classification (ROADMAP.md v0.5 Track E3): which of
+// Detection-boundary classification: which of
 // the 27 catalog values chardetng's *statistical* guess (`detector.guess()`
 // in src-tauri/src/encoding.rs) can never itself produce, so opening a file
 // as one of these always required a BOM, a per-extension default, or a
@@ -236,7 +236,7 @@ export function reopenEncodingChoices(): EncodingChoice[] {
 }
 
 /** Choices for the truncated large-file "Convert File to Encoding" flow
- *  (ROADMAP.md v0.4 Track B, streamconvert.ts): UTF-16 targets excluded,
+ *  (streamconvert.ts): UTF-16 targets excluded,
  *  since streamconvert.rs's `stream_convert_file` rejects them outright (no
  *  real `encoding_rs` UTF-16 encoder — see that module's doc comment). A
  *  UTF-16 *source* is unaffected by this list; it's only ever passed as
@@ -248,7 +248,7 @@ export function streamConvertEncodingChoices(): EncodingChoice[] {
   return encodingChoices().filter((e) => e.value !== "UTF-16LE" && e.value !== "UTF-16BE");
 }
 
-// Alias search (ROADMAP.md v0.7 Track C encoding-picker alias search):
+// Alias search in the encoding picker:
 // investigation first established that none of the three encoding submenus
 // (reopen / save-with-encoding / convert-file-to-encoding, all built from
 // this module's choice lists via main.ts's encodingMenuItems) had any
@@ -353,7 +353,7 @@ export function normalizeEncodingQuery(query: string): string {
   return query.toLowerCase().replace(/[-_\s]/g, "");
 }
 
-/** Whether `choice` matches search `query` (ROADMAP.md v0.7 Track C): true
+/** Whether `choice` matches search `query`: true
  *  when `query` normalizes to the empty string (an empty filter matches
  *  everything, same convention as palette.ts's filterAndSortCommands), or
  *  when the normalized query is a substring of the choice's normalized

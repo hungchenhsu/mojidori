@@ -191,7 +191,9 @@ file, so opening a huge file is still instant.
   to Line and bookmarks still reach past the loaded window — Mojidori builds
   a line-offset index on demand ("building line index…" in the status
   bar) and jumps straight to the right chunk.
-- **Limits:** paging (automatic or manual) doesn't work for UTF-16 or
+- **Limits:** Find (`Cmd/Ctrl+F`) searches only the loaded part, and line
+  numbers count from its start, not from the start of the file. Paging
+  (automatic or manual) doesn't work for UTF-16 or
   ISO-2022-JP files large enough to need preview mode — the page buttons
   simply don't appear, so those two are stuck at the initial window.
   Editing is disabled entirely in preview mode.
@@ -213,9 +215,10 @@ can't reach past a large-file preview.
   result atomically, and reload the tab afterward; neither has a dry-run
   preview or a way to cancel once started — Replace's count and Convert's
   completion only show once the operation finishes.
-- **Limits:** neither works on a UTF-16 document — Replace refuses
-  outright to avoid a silent corruption, and Convert simply doesn't list
-  UTF-16 as a target.
+- **Limits:** Replace refuses UTF-16 documents outright to avoid a silent
+  corruption. Convert can read UTF-16 but doesn't offer it as a target, so
+  converting a large UTF-16 file to UTF-8 first makes both paging and
+  Replace work.
 
 ## Find and replace in files
 
@@ -241,8 +244,8 @@ its own encoding rather than assuming UTF-8.
 
 ## Everyday editing
 
-Beyond encoding, Mojidori has the basics: multi-cursor selection, code
-folding, indent guides, auto-detected indentation shown in the status
+Beyond encoding, Mojidori has the basics: multi-cursor and column selection
+(`Alt`-drag), code folding, indent guides, auto-detected indentation shown in the status
 bar, a line-operations toolbox (sort — including case-insensitive and
 numeric variants — deduplicate, reverse, trim, tab/space conversion,
 move/duplicate/delete/join lines, case and full/half-width conversion,
@@ -270,7 +273,7 @@ before a save writes its content to disk.
 
 ## Keyboard shortcuts
 
-A single reference table for every bound shortcut in the app, grouped to
+A reference table for the main shortcuts in the app, grouped to
 match the native File/Edit/View menus (`src-tauri/src/menu.rs`).
 `Cmd/Ctrl` elsewhere in this doc is shorthand for the pair spelled out
 here: macOS uses `⌘` Command (plus `⌃` Control, `⌥` Option, `⇧` Shift
@@ -322,6 +325,7 @@ the window's own close control is the usual way out.
 | --- | --- | --- |
 | Find and Replace… | `⌘F` | `Ctrl+F` |
 | Find in Files… | `⇧⌘F` | `Ctrl+Shift+F` |
+| Find Next *(editor default)* | `⌘G` | `Ctrl+G` or `F3` |
 | Select Next Occurrence *(editor default)* | `⌘D` | `Ctrl+D` |
 | Select All Occurrences *(editor default)* | `⇧⌘L` | `Ctrl+Shift+L` |
 

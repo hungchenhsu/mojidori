@@ -71,32 +71,6 @@ second name made while the tab is open may go unnoticed; if the first one is
 then removed, that is a rename in two steps, and the tab follows. Symlinks are never followed. After following, the
 fingerprint check before saving still applies.
 
-## Design notes from before that
-
-The retained-handle experiment is rejected as a general cross-platform fix.
-Its successful cases prove only a limited path-discovery primitive. A correct
-fix still needs:
-
-1. A watch strategy that notices a rename and rearms after relocation,
-   including changes to a containing directory. The old file watch alone
-   stops reporting writes to the new location (the earlier #280 probe).
-2. Document ID and watch-generation checks so delayed events cannot retarget
-   a closed/reopened tab or overwrite a newer Save As result.
-3. Serialization with save/reload, including refreshing the retained handle
-   after Mojidori's atomic save replaces the underlying file.
-4. An explicit hard-link/symlink policy. Equal file IDs prove object identity,
-   not the user's preferred path. Do not silently canonicalize aliases.
-5. Stale-file protection even after a candidate passes this probe. Another
-   process can change the namespace immediately afterward; a verified path
-   is not a race-free authorization to write or bypass the overwrite prompt.
-6. Conservative fallback when path or identity APIs are unavailable, and
-   tests of the complete rename → watch → reload/save state transitions.
-
-Future investigations should prefer short-lived identity queries on actual
-rename-event candidates, with conservative ambiguity rejection, over holding
-handles indefinitely or pairing events purely by arrival order. Cross-directory
-and ancestor moves remain explicit design problems, not solved by this probe.
-
 ## API references
 
 - [Apple fcntl manual](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man2/fcntl.2.html)

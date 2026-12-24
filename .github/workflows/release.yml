@@ -2,16 +2,14 @@ name: Release
 
 # Pushing a v* tag builds installers for macOS (arm64 + x64, code-signed
 # and notarized) and Windows (unsigned — OS-level Windows signing is a
-# deferred decision, see ROADMAP.md D2), plus updater artifacts (latest.json
+# deferred decision, see DIRECTION.md §3/D2), plus updater artifacts (latest.json
 # + .sig files), and attaches them to a draft GitHub release for the
 # maintainer to review and publish manually — this workflow never publishes
 # a release itself. workflow_dispatch runs the same builds without creating
 # a release, as a pipeline smoke test.
 #
-# macOS signing/notarization and updater-artifact signing both need
-# repository secrets that only exist once the maintainer has provisioned
-# them (see ROADMAP.md D2); until then, the tauri-action step below fails
-# on the macOS legs specifically.
+# macOS signing/notarization and updater-artifact signing need repository
+# secrets, so this workflow fails in a fork.
 #
 # .github/workflows/updater-json.yml republishes this release's
 # latest.json to a fixed rolling "updater" release once the maintainer

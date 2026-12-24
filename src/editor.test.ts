@@ -66,8 +66,8 @@ describe("eolMarkPositions", () => {
   });
 });
 
-// Pure logic behind indent-guide vertical lines (ROADMAP.md Track C /
-// issue #74). Like eolMarkPositions above, this is the reachable-without-a-
+// Pure logic behind indent-guide vertical lines (issue
+// #74). Like eolMarkPositions above, this is the reachable-without-a-
 // live-EditorView slice of editor.ts's indent-guide feature — the
 // ViewPlugin that turns this into decorations needs a real layout engine
 // and is exercised manually instead (see CLAUDE.md "Frontend logic that
@@ -243,7 +243,7 @@ describe("lineSpanForSelectionInDoc (oracle: must match lineops.ts's lineSpanFor
   });
 });
 
-// ROADMAP.md v0.6 C2 Join Lines: unlike lineSpanForSelectionInDoc above
+// Join Lines: unlike lineSpanForSelectionInDoc above
 // (which transformLines uses, and which throws on an empty selection since
 // transformLines gives a cursor its own whole-document meaning instead),
 // joinLinesSpanInDoc must handle an empty selection directly -- Join Lines'
@@ -308,7 +308,7 @@ describe("joinLinesSpanInDoc", () => {
   });
 });
 
-// ROADMAP.md Track C multi-cursor: unlike everything above, this needs no
+// Multi-cursor: unlike everything above, this needs no
 // live EditorView — `EditorState.create`/`state.update` are pure and need
 // no layout engine, so the actual mechanism Mod-d (`selectNextOccurrence`)
 // and Mod-Shift-l (`selectSelectionMatches`, both @codemirror/search,
@@ -320,7 +320,7 @@ describe("joinLinesSpanInDoc", () => {
 // with `basicSetup` (see editor.ts), which is what actually turns this on
 // for the app — verified from source, not assumed (basicSetup's own
 // module includes `EditorState.allowMultipleSelections.of(true)`).
-describe("allowMultipleSelections (ROADMAP.md Track C multi-cursor)", () => {
+describe("allowMultipleSelections (multi-cursor)", () => {
   // Two ranges a command like selectNextOccurrence would dispatch after
   // matching a second "abc" in "abc abc abc".
   const twoRanges = EditorSelection.create([EditorSelection.range(0, 3), EditorSelection.range(4, 7)]);
@@ -350,7 +350,7 @@ describe("allowMultipleSelections (ROADMAP.md Track C multi-cursor)", () => {
   });
 });
 
-// ROADMAP.md v0.4 Track C per-tab read-only mode. editor.ts's setReadOnly
+// Per-tab read-only mode. editor.ts's setReadOnly
 // (see createEditor) reconfigures a dedicated Compartment between `[]` and
 // `[EditorState.readOnly.of(true), EditorView.editable.of(false)]` — the
 // exact same extension pair newBuffer already applies fixed at construction
@@ -364,7 +364,7 @@ describe("allowMultipleSelections (ROADMAP.md Track C multi-cursor)", () => {
 // basicSetup's default keymap, see editor.ts's moveLineUp doc comment) look
 // at `state.readOnly` themselves and no-op without ever calling dispatch —
 // verified from source (@codemirror/commands `moveLine`), not assumed.
-describe("read-only via Compartment reconfigure (ROADMAP.md v0.4 Track C)", () => {
+describe("read-only via Compartment reconfigure", () => {
   const READ_ONLY_ON = [EditorState.readOnly.of(true), EditorView.editable.of(false)];
 
   it("state.readOnly is true once the compartment holds the read-only extensions", () => {
@@ -403,7 +403,7 @@ describe("read-only via Compartment reconfigure (ROADMAP.md v0.4 Track C)", () =
   });
 });
 
-// ROADMAP.md v0.4 Track C word/char/line count status-bar segment. Unlike
+// Word/char/line count status-bar segment. Unlike
 // eolMarkPositions/indentGuideLevels above (pure functions over a Text or
 // plain string), textStatsOf reads a full EditorBuffer (EditorState),
 // including its selection — but EditorState.create needs no live view or
@@ -529,7 +529,7 @@ describe("textStatsOf", () => {
   });
 });
 
-// ROADMAP.md v0.4 Track A invisible/ambiguous character audit status-bar
+// Invisible/ambiguous character audit status-bar
 // count. Like textStatsOf above, EditorState.create needs no live view or
 // layout engine, so the Text.iterRange chunk-walk is fully reachable here.
 describe("suspiciousCharCountOf", () => {
@@ -570,7 +570,7 @@ describe("suspiciousCharCountOf", () => {
   });
 });
 
-// ROADMAP.md v0.4 Track A Unicode normalization [danger].
+// Unicode normalization [danger].
 describe("isNonNfcOf", () => {
   it("is false for an empty document", () => {
     const state = EditorState.create({ doc: "" });
@@ -639,7 +639,7 @@ describe("isNonNfcOf", () => {
 // allowMultipleSelections suites above, which need a live EditorView to
 // go further than this (this file's header comment), so — like those —
 // this only proves the state-level assumption, not the rendered pixels.
-describe("suspicious-chars highlightSpecialChars overlay (ROADMAP.md v0.4 Track A)", () => {
+describe("suspicious-chars highlightSpecialChars overlay", () => {
   it("does not throw a facet merge conflict when layered alongside basicSetup's own highlightSpecialChars", () => {
     expect(() =>
       EditorState.create({
@@ -650,7 +650,7 @@ describe("suspicious-chars highlightSpecialChars overlay (ROADMAP.md v0.4 Track 
   });
 });
 
-// ROADMAP.md v0.4 Track A character inspector: the Unicode code point
+// Character inspector: the Unicode code point
 // immediately before the cursor (Backspace-would-delete semantics — see
 // characterBeforeCursor's doc comment in editor.ts for why a line start
 // returns null instead of reaching across the previous line's newline).
@@ -716,7 +716,7 @@ describe("characterBeforeCursor", () => {
   });
 });
 
-// ROADMAP.md v0.4 Track C indentation tools: the CM6-facing sampling
+// Indentation tools: the CM6-facing sampling
 // wrapper around indentdetect.ts's pure `detectIndentation`. Like
 // textStatsOf/suspiciousCharCountOf above, EditorState.create needs no live
 // view, so the `Text.iterLines` sampling walk is fully reachable here. The
@@ -783,7 +783,7 @@ describe("detectIndentationOf", () => {
   });
 });
 
-// ROADMAP.md v0.7 Track C "trim trailing whitespace on save". Like
+// "trim trailing whitespace on save". Like
 // textStatsOf/isNonNfcOf/detectIndentationOf above, trimTrailingWhitespaceOf
 // operates on a detached EditorState via `.update()` rather than a live
 // EditorView, so it's fully reachable here without a WebView — including

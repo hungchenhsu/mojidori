@@ -1,4 +1,4 @@
-// Lossy-save character preview (ROADMAP.md v0.4 Track A) [danger]: when
+// Lossy-save character preview [danger]: when
 // save_document's two-phase lossy gate rejects a save, this names *which*
 // characters can't be encoded (char + first-occurrence position, capped at
 // 20 — src-tauri/src/normalize.rs's SAMPLE_CAP) and the total occurrence

@@ -328,7 +328,7 @@ export const editorBaseThemeSpec = {
     pointerEvents: "none",
   },
   // Suspicious/invisible character audit (editor.ts's
-  // `suspiciousCharsExtension`; ROADMAP.md v0.4 Track A) — the bracketed
+  // `suspiciousCharsExtension`) — the bracketed
   // "[RLO]"/"[ZWSP]"-style labels editor.ts's custom `highlightSpecialChars`
   // render callback produces. Same warning tokens as the status-bar
   // decode-error/read-only/indexing badges (styles.css `#status-warning,
@@ -344,8 +344,8 @@ export const editorBaseThemeSpec = {
     borderRadius: "2px",
     padding: "0 2px",
   },
-  // Indent guides (editor.ts's `indentGuidePlugin` ViewPlugin; ROADMAP.md
-  // Track C / issue #74). Each qualifying line (non-blank, with at least
+  // Indent guides (editor.ts's `indentGuidePlugin` ViewPlugin;
+  // issue #74). Each qualifying line (non-blank, with at least
   // one full tabSize-wide run of leading whitespace) gets this class plus
   // a `--indent-guide-levels` custom property carrying the level count
   // (see `indentGuideLevels()` in editor.ts for that math).

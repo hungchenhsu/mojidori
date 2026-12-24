@@ -1,4 +1,4 @@
-// ROADMAP.md v0.7 Track V "external delete/rename visibility": distinguishes
+// "external delete/rename visibility": distinguishes
 // a confirmed on-disk deletion from every other transient reload failure
 // (a mid-replace window, a permission hiccup, ...) once a reload's own
 // openDocument fetch has already rejected — see main.ts's

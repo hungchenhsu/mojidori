@@ -10,7 +10,7 @@ import {
 
 // "café" spelled with a combining acute accent (NFD) vs. the precomposed
 // "é" (NFC) — the canonical minimal fixture for this whole feature: this
-// exact sequence is what ROADMAP.md/the planning critic flagged as
+// exact sequence is what was flagged during planning as
 // unrepresentable in Big5/Shift_JIS even though the precomposed form is
 // fine in many legacy encodings that at least cover Latin-1.
 const NFD_CAFE = "café"; // c a f e + combining acute accent

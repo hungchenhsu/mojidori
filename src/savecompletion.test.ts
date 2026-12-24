@@ -284,7 +284,7 @@ describe("issue #160 — a line-ending switch during an in-flight save must coun
 
     // The save's IPC round trip already captured doc.lineEnding ("LF") into
     // its saveParams before this — main.ts's runSaveFlow reads doc.lineEnding
-    // synchronously, before the first await. Switching it now (Format menu,
+    // synchronously, before the first await. Switching it now (status bar,
     // still mid-flight) means whatever this save writes is stale line-ending
     // bytes the moment it lands.
     setLineEndingSim(doc, "CRLF");

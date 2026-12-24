@@ -381,7 +381,7 @@ describe("checkForUpdatesAndPrompt — update available", () => {
   });
 });
 
-// ROADMAP.md D2, Codex re-review of PR #309: the startup background check
+// Codex re-review of PR #309: the startup background check
 // and a manual File > Check for Updates… click can overlap — without a
 // guard, two concurrent runs would race freeze/unfreeze (a single boolean
 // in main.ts, not a refcount) and, on macOS/Linux, both could reach

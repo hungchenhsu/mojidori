@@ -1,5 +1,5 @@
-//! Backing data for the read-only Document Info dialog (File menu;
-//! ROADMAP.md v0.6 E1) — a "file trust surface" that gathers facts the app
+//! Backing data for the read-only Document Info dialog (File menu) — a "file
+//! trust surface" that gathers facts the app
 //! already knows or can cheaply re-derive about the active document into
 //! one place: on-disk size/mtime here, plus line-ending distribution here
 //! too; encoding + detection evidence reuses `explain_detection`'s own
@@ -120,7 +120,7 @@ pub struct LineEndingDistribution {
     /// first `LARGE_FILE_THRESHOLD` bytes were scanned. The frontend must
     /// show an explicit "sampled" disclosure whenever this is less than
     /// `total_size` — never silently label a partial count as if it were
-    /// exhaustive (ROADMAP.md v0.6 E1's own bounded-scan requirement).
+    /// exhaustive.
     pub scanned_bytes: u64,
     pub total_size: u64,
 }

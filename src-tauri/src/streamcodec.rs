@@ -2,7 +2,7 @@
 //! Rust-side transforms: extracted out of `streamreplace.rs` (issue #94's
 //! streaming find/replace) the same way `fsguard.rs` was extracted from it
 //! for a second caller (issues #113/#114) -- once `streamconvert.rs`
-//! (ROADMAP.md v0.4 Track B "Streaming encoding conversion") needed the
+//! ("Streaming encoding conversion") needed the
 //! exact same buffer-growth-loop logic, forking it into a second copy would
 //! have meant keeping two implementations of `CoderResult::OutputFull`
 //! handling in sync by hand. Small helpers with only one extra caller

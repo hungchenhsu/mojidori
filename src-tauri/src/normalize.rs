@@ -1,5 +1,5 @@
-//! Representability dry-run for Edit > Normalize to NFC/NFD (ROADMAP.md
-//! v0.4 Track A) [danger]: before the frontend ever applies a normalization
+//! Representability dry-run for Edit > Normalize to NFC/NFD [danger]: before
+//! the frontend ever applies a normalization
 //! to the live buffer, check whether the *result* can still be losslessly
 //! saved in the document's current encoding.
 //!
@@ -30,7 +30,7 @@
 //! logic `save_document` itself trusts, rather than hand-rolling a second,
 //! independent per-encoding unmappable-character table.
 //!
-//! ROADMAP.md v0.4 Track A "Lossy-save character preview" [danger] reuses
+//! "Lossy-save character preview" [danger] reuses
 //! this exact scan (the shared `scan_unmappable` below) for
 //! `lib.rs::save_document`'s own lossy-rejection path: when a save is
 //! rejected because `encoding::encode` reports `unmappable`, `save_document`
@@ -78,15 +78,15 @@ pub struct RepresentabilityReport {
     pub samples_truncated: bool,
 }
 
-/// `pub(crate)` so `streamconvert.rs`'s streaming lossy report (ROADMAP.md
-/// v0.4 Track B) can format its own samples with the exact same "char
+/// `pub(crate)` so `streamconvert.rs`'s streaming lossy report can format its
+/// own samples with the exact same "char
 /// (U+XXXX)" convention rather than re-deriving it.
 pub(crate) fn format_sample(ch: char) -> String {
     format!("{ch} (U+{:04X})", ch as u32)
 }
 
 /// One *distinct* unmappable character sample carrying its first-occurrence
-/// position in the scanned text (ROADMAP.md v0.4 Track A "Lossy-save
+/// position in the scanned text ("Lossy-save
 /// character preview") -- the richer sibling of
 /// `RepresentabilityReport::samples`'s plain `String` entries. `line` and
 /// `column` are 1-based; `column` counts UTF-16 code units (see
@@ -141,7 +141,7 @@ pub(crate) struct UnmappableHit {
 /// Incremental version of the character-by-character scan both
 /// `check_representability` and `lossy_save_report` are built from --
 /// `scan_unmappable` below is now a thin wrapper that feeds its whole input
-/// as a single chunk. Split out (ROADMAP.md v0.4 Track B) so
+/// as a single chunk. Split out so
 /// `streamconvert.rs`'s streaming encoding conversion can feed it one
 /// already-decoded chunk of a multi-GB file at a time -- never
 /// materializing more than one streaming chunk of text at once -- while
@@ -510,7 +510,7 @@ mod tests {
         assert!(report.samples.is_empty());
     }
 
-    // -- lossy_save_report (ROADMAP.md v0.4 Track A "Lossy-save character
+    // -- lossy_save_report ("Lossy-save character
     // preview") -- failing-test-first target: the stub above always reports
     // clean, so every test in this section must fail until the real scan
     // (reusing the same technique as `check_representability`, but keeping
@@ -693,8 +693,8 @@ mod tests {
         assert!(!report.samples_truncated);
     }
 
-    /// Locks the actual chunking contract `streamconvert.rs` depends on
-    /// (ROADMAP.md v0.4 Track B): feeding the same text through
+    /// Locks the actual chunking contract `streamconvert.rs` depends on:
+    /// feeding the same text through
     /// `UnmappableScanner` in arbitrary pieces must produce exactly the
     /// result a single whole-string `scan_unmappable` call would --
     /// including deduping a repeated character whose first occurrence was
@@ -751,7 +751,7 @@ mod tests {
     }
 
     /// Locks the exact mixed-call pattern `streamconvert.rs::run_convert_loop`
-    /// uses (ROADMAP.md v0.4 Track B): a chunk with no unmappable characters
+    /// uses: a chunk with no unmappable characters
     /// takes the cheap `advance_position_only` path (skipping the
     /// per-character representability probe), while a chunk that does have
     /// one still goes through the full `feed`. Position tracking must stay

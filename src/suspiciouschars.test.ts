@@ -1,8 +1,8 @@
-// Curated invisible/ambiguous character audit (ROADMAP.md v0.4 Track A).
+// Curated invisible/ambiguous character audit.
 // Pure module, no CM6 import — see suspiciouschars.ts's header comment.
 // The expected (codePoint, label, category) triples below are written
-// independently of the implementation, straight from the ROADMAP.md spec's
-// own enumeration, so this suite actually pins the *specified* set rather
+// independently of the implementation, straight from the original spec's
+// enumeration, so this suite actually pins the *specified* set rather
 // than just echoing back whatever the table happens to contain.
 //
 // Every fixture uses \uXXXX escapes rather than literal characters embedded
@@ -76,7 +76,7 @@ function chars(...codeUnits: number[]): string {
 }
 
 describe("CURATED_CHARS", () => {
-  it("has exactly the 20 code points the ROADMAP.md spec enumerates, no more, no fewer", () => {
+  it("has exactly the 20 code points the spec enumerates, no more, no fewer", () => {
     const actual = sortedCodePoints(CURATED_CHARS.map((entry) => entry.codePoint));
     const expected = sortedCodePoints(ALL_CURATED.map(([cp]) => cp));
     expect(actual).toEqual(expected);

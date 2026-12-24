@@ -1,6 +1,6 @@
 // Pure logic for the replace-in-files preview/confirm/result flow layered
-// on top of the find-in-files panel (ROADMAP.md v0.5 Track S, frontend
-// item; backend: src-tauri/src/replaceinfiles.rs + ipc.ts's
+// on top of the find-in-files panel
+// (backend: src-tauri/src/replaceinfiles.rs + ipc.ts's
 // scanReplaceInFolder/executeReplaceInFolder). Kept separate from
 // findinfiles.ts's DOM wiring so the destructive-confirm wording and
 // per-file classification — the actual risk surface of this feature, since
@@ -203,8 +203,8 @@ export function selectedReplaceTargets(
  * is written anyway with the unmappable character substituted as a literal
  * HTML numeric character reference (`&#NNNN;`) by `encoding_rs`'s encoder
  * (see `src-tauri/src/streamcodec.rs`'s `encode_chunk` doc comment) — the
- * exact semantics ROADMAP.md's Track S entry flagged as needing to be
- * "spelled out in the panel's confirm wording". `lossyFileCount === 0`
+ * exact semantics that the panel's confirm wording has to spell
+ * out. `lossyFileCount === 0`
  * omits the clause entirely rather than mentioning it vacuously.
  */
 export function buildReplaceConfirmMessage(

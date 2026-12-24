@@ -1,6 +1,6 @@
 // Curated audit of invisible/ambiguous Unicode characters that can
-// misrepresent what a document's text actually says (ROADMAP.md v0.4
-// Track A) — the sneakiest extension of this project's "never
+// misrepresent what a document's text actually says — the sneakiest extension
+// of this project's "never
 // misrepresent user text" mandate (ARCHITECTURE.md), since these
 // characters don't cause a decode error at all: the bytes are perfectly
 // valid, they just don't mean what the rendered glyphs (or lack thereof)
@@ -106,8 +106,8 @@ export interface SuspiciousCharHit {
   /** Offset within the scanned string/chunk (UTF-16 code units) — exposed
    *  for testability and a possible future "jump to next" action, even
    *  though the current status-bar UI (main.ts/statusbar.ts) only
-   *  surfaces a count (ROADMAP.md v0.4 Track A explicitly allows narrowing
-   *  scope to count-only). */
+   *  surfaces a count, a deliberate limit of
+   *  scope. */
   offset: number;
   char: string;
   label: string;

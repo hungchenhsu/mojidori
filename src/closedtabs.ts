@@ -1,5 +1,5 @@
-/** Most-recently-closed-tabs stack behind File > Reopen Closed Tab
- *  (ROADMAP.md v0.5 Track C). Session-local and memory-only, deliberately
+/** Most-recently-closed-tabs stack behind File > Reopen Closed Tab.
+ *  Session-local and memory-only, deliberately
  *  never persisted: session restore already reopens the tabs that were
  *  open at exit, so persisting this list too would resurrect tabs the
  *  user closed on purpose.

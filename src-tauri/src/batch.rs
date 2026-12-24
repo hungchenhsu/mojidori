@@ -1,7 +1,6 @@
 //! Batch encoding *and* line-ending conversion: scan a folder for a
 //! dry-run report, then convert selected files to a target
-//! encoding/line-ending, one atomic write per file. Track A of the v0.3
-//! roadmap (ROADMAP.md).
+//! encoding/line-ending, one atomic write per file.
 //!
 //! Two independent axes, each accepting a "keep" sentinel meaning "don't
 //! touch this axis":

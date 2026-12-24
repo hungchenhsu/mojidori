@@ -1,5 +1,5 @@
 // Streaming encoding conversion for large-file (truncated) preview windows
-// (ROADMAP.md v0.4 Track B) [danger]: a truncated preview only ever has a
+// [danger]: a truncated preview only ever has a
 // bounded slice of the file loaded, so "Save with Encoding" (which
 // re-encodes whatever's currently in the editor buffer) cannot be used to
 // change such a file's encoding — see main.ts's showEncodingMenu. This

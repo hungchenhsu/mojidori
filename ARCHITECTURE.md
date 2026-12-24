@@ -23,8 +23,10 @@ Mojidori is a Tauri 2 application with a strict split between a Rust core and a 
 │  • Encoding: detection (BOM + chardetng),   │
 │    decode/encode (encoding_rs)              │
 │  • Line-ending detection & conversion       │
-│  • Future: search backend, file watcher,    │
-│    large-file strategy, session store       │
+│  • Large files: paging, line index,         │
+│    streaming replace and conversion         │
+│  • Search, folder-wide edits, file watcher  │
+│  • Session, hot-exit backups, preferences   │
 └─────────────────────────────────────────────┘
 ```
 
@@ -91,7 +93,7 @@ edge cases. Consequences:
 
 ## Large files
 
-Implemented in phases, all shipped: files over 10 MB open as a read-only
+Files over 10 MB open as a read-only
 preview cut at a line boundary (saving disabled — writing the slice back
 would destroy the file); Rust-side chunk paging plus a bidirectional
 sliding window (bounded at 8 chunks ≈ 16 MB) moves through the whole
@@ -103,33 +105,45 @@ the loaded window.
 
 ## Repository layout
 
+The main modules; most files start with a comment that explains them.
+
 ```
-├── index.html               # Single-page UI shell
-├── src/                     # Frontend (TypeScript, no framework)
-│   ├── main.ts              # Wiring: tabs, flows, menu events, startup
-│   ├── editor.ts            # The only module that imports CodeMirror
-│   ├── ipc.ts               # Typed wrappers for Rust commands
-│   ├── tabs.ts              # TabStore + tab bar rendering (tabs.test.ts)
-│   ├── statusbar.ts         # Path / encoding / line ending / cursor
-│   ├── encodings.ts         # Curated encoding choices for pickers
-│   ├── preferences.ts       # Prefs state + settings dialog
-│   ├── popup.ts             # Anchored popup menu (status bar pickers)
-│   ├── quickopen.ts         # Recent-files quick open (Mod+P)
-│   ├── findinfiles.ts       # Find-in-files panel (Mod+Shift+F)
-│   ├── goto.ts              # Go-to-line prompt (Mod+L)
-│   └── styles.css
-├── src-tauri/               # Rust core + Tauri shell
-│   ├── src/lib.rs           # Commands (open/save), pending files, run loop
-│   ├── src/encoding.rs      # Detection / decode / encode / line endings
-│   ├── src/search.rs        # Encoding-aware find-in-files backend
-│   ├── src/watcher.rs       # notify-based watching for auto-reload
-│   ├── src/session.rs       # Open-files session persistence
-│   ├── src/prefs.rs         # User preferences persistence
-│   ├── src/recent.rs        # Recent-files list persistence
-│   ├── src/store.rs         # Shared JSON config-dir read/write
-│   ├── src/menu.rs          # Native menu (platform-specific layout)
-│   ├── tauri.conf.json      # Window, bundle, file associations
-│   └── capabilities/        # IPC permission scopes
-├── ROADMAP.md
-└── ARCHITECTURE.md          # This file
+index.html                 Single-page UI shell
+src/                       Frontend (TypeScript, no framework)
+  main.ts                  Wiring: tabs, flows, menu events, startup
+  editor.ts                The only module that wraps the CodeMirror view
+  editor-theme.ts          CodeMirror theme
+  editor-phrases.ts        CodeMirror's own texts, translated
+  replacescope.ts          Replace in Selection
+  ipc.ts                   Typed wrappers for the Rust commands
+  i18n.ts                  The interface text, in four languages
+  tabs.ts                  Tab store and tab bar
+  statusbar.ts             Status bar
+  savemutex.ts, asyncguard.ts, savecompletion.ts, saveecho.ts
+                           Order and identity checks around save and reload
+  chunkwindow.ts, chunkguard.ts, chunkpolicy.ts
+                           The sliding window over large files
+  backuppipeline.ts, backupflush.ts, sessionpersist.ts
+                           Hot-exit backups and the session
+src-tauri/src/             Rust core and Tauri shell
+  lib.rs                   Commands (open, save, …) and the run loop
+  encoding.rs              Detection, decoding, encoding, line endings
+  mojibake.rs              Mojibake detection and repair
+  fsguard.rs, filemeta.rs, pending_writes.rs, leftovers.rs
+                           Atomic saves and file metadata
+  chunk.rs, lineindex.rs   Paging and go-to-line in large files
+  streamcodec.rs, streamreplace.rs, streamconvert.rs
+                           Whole-file edits without loading the file
+  folderwalk.rs, search.rs, replaceinfiles.rs, batch.rs
+                           Folder-wide search, replace, and conversion
+  watcher.rs, renames.rs   Changes made by other programs
+  backup.rs, session.rs, prefs.rs, recent.rs, store.rs, migrate.rs
+                           The app's own data
+  menu.rs                  Native menus, in four languages
+  quit.rs, terminate_macos.rs, singleinstance_macos.rs
+                           Quitting, and one running instance
+src-tauri/tauri.conf.json  Window, bundle, CSP, updater, file associations
+src-tauri/capabilities/    IPC permission scopes
+scripts/                   Benchmarks and the updater feed
+dev/                       Browser harness for looking at the UI
 ```

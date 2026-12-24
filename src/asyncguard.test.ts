@@ -1708,8 +1708,8 @@ function setupBackups(): { backups: BackupPipeline; removedNames: string[] } {
 }
 
 /**
- * Mirrors main.ts's saveWithEncoding menu action (main.ts:2360-2483,
- * post-#231): applies the target encoding speculatively, force-dirties a
+ * Mirrors main.ts's saveWithEncoding menu action
+ * (post-#231): applies the target encoding speculatively, force-dirties a
  * clean doc, schedules a backup, runs the save, and on a failed-but-
  * still-current write rolls encoding/withBom back (#212) — plus, since
  * #231, undoes the force-dirty transition and reconciles whatever the

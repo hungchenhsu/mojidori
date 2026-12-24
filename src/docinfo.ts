@@ -1,4 +1,4 @@
-// Document Info dialog (File menu; ROADMAP.md v0.6 E1): a single read-only
+// Document Info dialog (File menu): a single read-only
 // "file trust surface" — path, on-disk size/mtime, encoding + BOM +
 // detection evidence (reusing detectcard.ts's explain_detection data flow,
 // including its large-file truncated-sample warning verbatim), line-ending
@@ -8,8 +8,7 @@
 // large-file window exactly like the status bar's own segment). Nothing
 // here is a new capability — every fact shown is already computed or
 // cheaply re-derivable elsewhere in the app; this dialog only puts them in
-// one place (the moat-deepening "trust through transparency" framing in
-// ROADMAP.md, not IDE creep).
+// one place.
 //
 // Untitled tabs (no on-disk path) get a reduced, buffer-only dialog rather
 // than a disabled menu item: path/size/mtime and encoding-detection
@@ -18,8 +17,8 @@
 // line-ending *summary* (doc.lineEnding, also already known), and text
 // stats (computed from the live buffer, no disk access needed at all) are
 // still genuinely useful to show for a not-yet-saved document. A disabled
-// menu item was the other option considered (ROADMAP.md's own spec named
-// both as acceptable); this one was chosen because it needs no new
+// menu item was the other option considered (both were
+// acceptable); this one was chosen because it needs no new
 // native-menu enable/disable sync command (menu.rs's `read_only`/
 // `reopen_closed_tab` precedent for that kind of dynamic sync is real,
 // easy-to-miss machinery — every tab-switch and Save-As completion would

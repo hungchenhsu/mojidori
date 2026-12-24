@@ -146,7 +146,7 @@ describe("formatDetectionCard", () => {
     );
   });
 
-  // ROADMAP.md v0.5 Track E3: detection-boundary consistency for the four
+  // Detection-boundary consistency for the four
   // catalog values chardetng's guess() can never itself produce (see
   // encodings.ts's MANUAL_ONLY_ENCODINGS).
   describe("detectionBoundaryNote", () => {

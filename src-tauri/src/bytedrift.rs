@@ -36,7 +36,7 @@
 //! `open_document` derives a document's line ending with) -- deliberately
 //! NOT the document's current line-ending *setting* (adversarial-review P2
 //! on this feature's first version): the doc setting diverges from disk
-//! the moment the user picks a different line ending from the Format menu,
+//! the moment the user picks a different line ending in the status bar,
 //! and rebuilding with the doc's setting would then mismatch every newline
 //! and misreport that explicit, reversible conversion as issue #96's
 //! irreversible encoding canonicalization. The drift question is about the
@@ -270,7 +270,7 @@ mod tests {
     /// together with the CRLF twin below this pins that the rebuild's line
     /// ending comes from the disk bytes themselves, not from any doc-level
     /// setting (adversarial-review P2: the first version took the doc's
-    /// line ending as a parameter, and a Format-menu LF -> CRLF switch made
+    /// line ending as a parameter, and an LF -> CRLF switch made
     /// this exact fixture misreport the user's own reversible conversion as
     /// encoding drift -- red first as
     /// `doc_level_line_ending_conversion_is_not_drift`, then the parameter

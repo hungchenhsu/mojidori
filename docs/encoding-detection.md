@@ -147,7 +147,7 @@ never-detected-at-all or always-mislabeled-as-something-else (the four
 "Manual-only" entries just above, principally `KOI8-R`, which chardetng
 always reports as `KOI8-U`) can therefore never appear as `original` in
 `REPAIR_PAIRS` — not a low-probability case, a structural impossibility,
-regardless of the input. For the ROADMAP v0.7 Track E batch, the
+regardless of the input. For the pairs added in v0.7, the
 encoding this constraint actually bites on is each pair's `original` —
 `UTF-8` for four of the five pairs and `windows-1251` for the fifth —
 both solidly in the "Detected" set, confirmed directly against chardetng

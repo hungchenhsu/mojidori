@@ -1,6 +1,6 @@
 // Character inspector: the status-bar codepoint segment's popup, showing a
 // character's exact byte sequence under UTF-8 and (if different) the
-// document's own save encoding (ROADMAP.md v0.4 Track A). Mirrors
+// document's own save encoding. Mirrors
 // detectcard.ts's encoding-detection diagnostics popup pattern (same
 // anchored-panel positioning, same away-click/Escape close handling) —
 // read-only, never changes the open document.

@@ -230,7 +230,7 @@ const tabs = new TabStore(document.querySelector<HTMLElement>("#tabbar")!, {
   onContextMenu: (id, tab) => showTabContextMenu(id, tab),
 });
 
-// ---- Word/char/line count status-bar segment (ROADMAP.md v0.4 Track C).
+// ---- Word/char/line count status-bar segment.
 // textStatsOf's whole-document pass is O(document length) — fine for a
 // one-off (tab switch, open, reload — see showActive below, which calls
 // computeAndShowTextStats directly) but too expensive to redo on every
@@ -272,8 +272,8 @@ function scheduleTextStatsUpdate(): void {
   textStatsTimer = window.setTimeout(computeAndShowTextStats, TEXTSTATS_DEBOUNCE_MS);
 }
 
-// ---- Suspicious/invisible character audit status-bar count (ROADMAP.md
-// v0.4 Track A). Same cost class and shape as the text-stats segment just
+// ---- Suspicious/invisible character audit status-bar count. Same cost class
+// and shape as the text-stats segment just
 // above (O(document length) whole-document walk, so it needs its own
 // debounce on the typing path and hides for large-file/truncated windows)
 // but a distinct concern — kept as its own timer/function pair rather than
@@ -312,7 +312,7 @@ function scheduleSuspiciousCharsUpdate(): void {
   suspiciousCharsTimer = window.setTimeout(computeAndShowSuspiciousChars, SUSPICIOUS_DEBOUNCE_MS);
 }
 
-// ---- "Non-NFC" status-bar marker (ROADMAP.md v0.4 Track A Unicode
+// ---- "Non-NFC" status-bar marker (Unicode
 // normalization [danger]). Same cost class and shape as the suspicious-
 // chars segment just above (an O(document length) whole-document walk via
 // editor.ts's `isNonNfcOf`, so it needs its own debounce and hides for
@@ -347,7 +347,7 @@ function scheduleNormalizationStatusUpdate(): void {
 }
 
 // ---- Indentation detection status-bar segment + CM6 indentUnit/tabSize
-// wiring (ROADMAP.md v0.4 Track C). Same cost class and shape as text
+// wiring. Same cost class and shape as text
 // stats/suspicious chars above (an O(sampled-lines) walk, bounded by
 // editor.ts's INDENT_DETECTION_SAMPLE_LINES so it's cheap even on a huge
 // file, but still gets its own debounce rather than recomputing on every
@@ -388,7 +388,7 @@ function scheduleIndentUpdate(): void {
  *  editor.ts's updateListener) — also schedules the debounced text-stats
  *  recompute above, since the same two triggers (content or selection
  *  changed) are exactly what should invalidate it, and updates the
- *  character-inspector status-bar segment (ROADMAP.md v0.4 Track A).
+ *  character-inspector status-bar segment.
  *  Unlike text stats, the character-inspector recompute runs synchronously
  *  here with no debounce: `characterBeforeCursor` is O(log n) (a
  *  `Text.lineAt` plus an at-most-2-code-unit slice), the same cost class as
@@ -521,8 +521,8 @@ function makeUntitled(): Doc {
 
 /** True while the updater flow (src/updater.ts's promptAndInstall, via
  *  `UpdaterDeps.freezeForUpdate`/`unfreezeForUpdate`) has frozen editing to
- *  flush hot-exit backups without racing a keystroke (ROADMAP.md D2,
- *  Codex re-review of PR #309) — see `freezeForUpdate`'s own doc comment
+ *  flush hot-exit backups without racing a keystroke (Codex re-review of PR
+ *  #309) — see `freezeForUpdate`'s own doc comment
  *  below for the full race this closes. ORed into `syncReadOnlyState`
  *  below (not just set once on whichever tab happened to be active) so
  *  the freeze survives a tab switch mid-flush: `showActive` calls
@@ -597,7 +597,7 @@ let updateFreezeActive = false;
 
 /** Sync the editor's CM6 readOnly compartment and the View > Read-Only
  *  native menu item (checked + enabled) to `doc`'s effective read-only
- *  state (ROADMAP.md v0.4 Track C), ORed with `updateFreezeActive` above —
+ *  state, ORed with `updateFreezeActive` above —
  *  called from `showActive` (every tab switch/open/reload/jump) and from
  *  `toggleReadOnly` (the menu action itself), so both entry points
  *  converge on the same doc-derived truth rather than each separately
@@ -619,7 +619,7 @@ function syncReadOnlyState(doc: Doc): void {
 }
 
 /** Freeze the editor read-only and show the "Preparing update…" status-bar
- *  hint (ROADMAP.md D2, Codex re-review of PR #309) — called from
+ *  hint (Codex re-review of PR #309) — called from
  *  src/updater.ts's promptAndInstall right before the hot-exit flush that
  *  must run before `install`. Closes a keystroke-loss race: without this,
  *  a user could keep typing during `flushForUpdateRestart`'s own `await`
@@ -677,8 +677,8 @@ function showActive(): void {
   syncBookmarkGutter();
 }
 
-/** Toggle the active tab's user-driven read-only lock (View menu;
- *  ROADMAP.md v0.4 Track C). A no-op for a truncated large-file preview —
+/** Toggle the active tab's user-driven read-only lock (View menu). A no-op
+ *  for a truncated large-file preview —
  *  its read-only state can never be lifted, and the View menu item is
  *  kept disabled for it (syncReadOnlyState/showActive), so this normally
  *  isn't even reachable for one, but stays defensive rather than assuming
@@ -711,7 +711,7 @@ function collectSession(): SessionData {
   return { files, active: Math.max(active, 0) };
 }
 
-/** Serializes every on-disk session write (v0.7 Track R, following PR
+/** Serializes every on-disk session write (v0.7, following PR
  *  #270's recentOps pattern): saveSession's IPC calls can resolve out of
  *  order, so an in-flight write from an earlier mutation finishing after a
  *  later one's would overwrite session.json with a stale snapshot.
@@ -1434,7 +1434,7 @@ function rememberRecent(path: string): void {
     });
 }
 
-/** File > Clear Recently Opened (ROADMAP.md v0.6 C4): empty recent.json
+/** File > Clear Recently Opened: empty recent.json
  *  and the frontend's cached copy together, so a Quick Open opened right
  *  after shows nothing stale and a relaunch doesn't bring the list back. */
 function clearRecent(): void {
@@ -1660,8 +1660,8 @@ async function fetchAndApplyReload(doc: Doc): Promise<void> {
     }
     applyOpenedForReload(doc, opened);
   } catch {
-    // The file may be mid-replace or deleted; find out which (ROADMAP.md
-    // v0.7 Track V "external delete/rename visibility") — see
+    // The file may be mid-replace or deleted; find out which ("external
+    // delete/rename visibility") — see
     // markMissingIfConfirmed's own doc comment for why this reactive,
     // catch-only check never costs the (overwhelmingly common)
     // reload-succeeds path an extra IPC round trip.
@@ -1670,8 +1670,8 @@ async function fetchAndApplyReload(doc: Doc): Promise<void> {
 }
 
 /**
- * Shared tail of fetchAndApplyReload/reevaluateReload's own catch
- * (ROADMAP.md v0.7 Track V): a reload's openDocument fetch just failed;
+ * Shared tail of fetchAndApplyReload/reevaluateReload's own catch: a reload's
+ * openDocument fetch just failed;
  * find out whether that's because the file is genuinely gone, and if so,
  * raise doc.missingOnDisk so the status bar can say so. Before this
  * existed, both catches swallowed every failure identically — mid-replace,
@@ -1863,8 +1863,8 @@ async function reevaluateReload(doc: Doc): Promise<void> {
     }
     applyOpenedForReload(doc, opened);
   } catch {
-    // Same as fetchAndApplyReload: mid-replace/deleted, find out which
-    // (ROADMAP.md v0.7 Track V) — see markMissingIfConfirmed. Covers both
+    // Same as fetchAndApplyReload: mid-replace/deleted, find out which — see
+    // markMissingIfConfirmed. Covers both
     // this function's own opening fetch above and its guarded post-confirm
     // second fetch just above (issue #209's fetchAndApplyGuarded call),
     // since neither has a try/catch of its own — a rejection from either
@@ -1903,7 +1903,7 @@ function applyOpenedForReload(doc: Doc, opened: OpenedDocument): void {
   doc.dirty = false;
   // This reload's own openDocument call just succeeded, so the file
   // unambiguously exists again — clears a missing-on-disk flag a previous
-  // reload attempt may have raised (ROADMAP.md v0.7 Track V; see
+  // reload attempt may have raised (see
   // markMissingIfConfirmed). Unconditional, like every other reset below:
   // every caller of this function has already resolved applying fresh
   // disk content, so there's no "safe to apply the buffer reset but not
@@ -2179,7 +2179,7 @@ async function handleExternalChange(path: string): Promise<void> {
   if (reloadPrompts.has(path)) return;
   reloadPrompts.add(path);
   try {
-    // ROADMAP.md v0.7 Track V: once an earlier reload attempt already
+    // Once an earlier reload attempt already
     // confirmed this path is gone (doc.missingOnDisk), the ordinary
     // "changed on disk — reload?" question is the wrong one to ask —
     // clicking Reload would just re-run reloadFromDisk, re-fail
@@ -2275,7 +2275,7 @@ async function openFileFlow(): Promise<void> {
 
 /**
  * If `doc` cannot be mutated right now (`tabs.ts`'s `canMutateDocument` —
- * `isEffectivelyReadOnly` plus the update-install freeze, ROADMAP.md D2),
+ * `isEffectivelyReadOnly` plus the update-install freeze),
  * shows the matching rejection dialog and returns true — shared by
  * saveFlow and runLineOperation so both entry points reject a blocked
  * save/edit the same way. This is the single call site `canMutateDocument`
@@ -2509,7 +2509,7 @@ async function runSaveFlow(doc: Doc, saveAs: boolean): Promise<SaveFlowResult> {
         updateStatusBar(doc);
       }
     }
-    // ROADMAP.md v0.7 Track C "trim trailing whitespace on save"
+    // "trim trailing whitespace on save"
     // (adversarial-review addition) [danger]: applied as a real editor edit
     // — never just to the outgoing `content` string below — so the buffer
     // that ends up on disk and the live buffer can never diverge; see
@@ -2573,7 +2573,7 @@ async function runSaveFlow(doc: Doc, saveAs: boolean): Promise<SaveFlowResult> {
     // fire for the same save attempt.
     if (path === oldPath) {
       // No line ending is passed: the Rust side detects it from the disk
-      // bytes themselves, so a Format-menu line-ending switch made after
+      // bytes themselves, so a line-ending switch made after
       // open can't misreport as drift (see checkByteDrift's doc comment).
       // A rejected IPC call (file briefly locked/deleted) fails open
       // inside runByteDriftGate without setting the flag
@@ -2665,7 +2665,7 @@ async function runSaveFlow(doc: Doc, saveAs: boolean): Promise<SaveFlowResult> {
     // A successful write means the file exists on disk right now,
     // regardless of the revisionMatches gate decideSaveCompletion applies
     // to dirty/fingerprint just below — a save recreates the file even for
-    // a doc previously flagged missingOnDisk (ROADMAP.md v0.7 Track V), so
+    // a doc previously flagged missingOnDisk, so
     // clearing this is unconditional on `written`, not on
     // completion.clearDirty.
     doc.missingOnDisk = false;
@@ -2870,7 +2870,7 @@ function applyOpenedForReopen(doc: Doc, opened: OpenedDocument): void {
   doc.malformed = opened.malformed;
   doc.dirty = false;
   // Same "this openDocument call just proved the file exists" reasoning as
-  // applyOpenedForReload (ROADMAP.md v0.7 Track V) — a stale missing-on-disk
+  // applyOpenedForReload — a stale missing-on-disk
   // flag from an earlier failed passive reload must not survive a
   // successful explicit Reopen with Encoding of the very same file.
   doc.missingOnDisk = false;
@@ -2917,7 +2917,7 @@ function applyOpenedForReopen(doc: Doc, opened: OpenedDocument): void {
 function setLineEnding(lineEnding: string): void {
   const doc = tabs.active;
   if (!doc || doc.lineEnding === lineEnding) return;
-  // ROADMAP.md D2, Codex re-review (4th round) of PR #309: this is a
+  // Codex re-review (4th round) of PR #309: this is a
   // synchronous, statusbar-picker-triggered save-relevant mutation, not an
   // async-apply one — same entry-point-audit class as runLineOperation/
   // showMojibakeRepairWizard, just reached from the status bar instead of
@@ -2972,7 +2972,7 @@ function setLineEnding(lineEnding: string): void {
  *   silently overwrite the user's newer edits with a rebuild of stale
  *   content (issue #93). Since the user is still on this tab, this case
  *   surfaces a dialog rather than failing silently.
- * - The doc became blocked (ROADMAP.md D2, Codex re-review of PR #309):
+ * - The doc became blocked (Codex re-review of PR #309):
  *   the update-install freeze doesn't touch `editor.content()` (it blocks
  *   edits, it produces none to compare), so `isMojibakeSnapshotStale`
  *   alone can't see it — the content still matches `snapshot` even while
@@ -3007,7 +3007,7 @@ function showMojibakeRepairWizard(): void {
  * `checked`/`action` (and anything else besides `label`/`header`), which
  * differs across this menu's three encoding submenus below.
  *
- * `query` (ROADMAP.md v0.7 Track C encoding-picker alias search) is the
+ * `query` (encoding-picker alias search) is the
  * filterable menu's *current* search text, used only to annotate each item
  * with `hint` — encodings.ts's matchedEncodingAlias, so an item that only
  * matched via an informal alias (e.g. typing "cp950" surfacing Big5) shows
@@ -3147,11 +3147,10 @@ function showEncodingMenu(anchor: HTMLElement): void {
           checked: e.value === doc.encoding && e.withBom === doc.withBom,
           // Low-cost UI disable (in-DOM popup, no IPC round trip) — see
           // showLineEndingMenu's own comment for why this differs from
-          // the native-menu items ROADMAP.md D2's earlier rounds skipped
-          // disabling.
+          // the native-menu items, most of which stay enabled.
           disabled: updateFreezeActive,
           action: () => {
-            // ROADMAP.md D2, Codex re-review (4th round) of PR #309: same
+            // Codex re-review (4th round) of PR #309: same
             // entry-point-audit class as setLineEnding just above — a
             // synchronous, statusbar-picker-triggered save-relevant
             // mutation, guarded the same way.
@@ -3457,8 +3456,8 @@ function showLineEndingMenu(anchor: HTMLElement): void {
   if (!doc) return;
   // Low-cost UI disable alongside setLineEnding's own runtime guard (this
   // is an in-DOM popup, not a native OS menu — no IPC round trip needed,
-  // unlike the native menu items ROADMAP.md D2's earlier rounds evaluated
-  // and skipped disabling for that exact cost reason).
+  // unlike the native menu items, most of which stay enabled for that
+  // exact cost reason).
   const disabled = updateFreezeActive;
   showMenu(anchor, [
     {
@@ -3482,7 +3481,7 @@ function showLineEndingMenu(anchor: HTMLElement): void {
   ]);
 }
 
-/** Tab-strip right-click menu (ROADMAP.md Track C "Tab context menu"):
+/** Tab-strip right-click menu ("Tab context menu"):
  *  Close Others and Close Tabs to the Right operate on the id set
  *  snapshotted at click time (tabs.ts's idsOtherThan/idsToTheRightOf) and
  *  close each target exactly the way a manual close does — including the
@@ -3555,7 +3554,7 @@ function showTabContextMenu(id: number, anchor: HTMLElement): void {
   ]);
 }
 
-/** Open the character-inspector popup (ROADMAP.md v0.4 Track A) for the
+/** Open the character-inspector popup for the
  *  status-bar segment's last-shown character. A no-op with no active
  *  document or no character currently shown — the segment is hidden
  *  whenever `currentInspectedChar()` is null, so a click can't normally
@@ -3639,12 +3638,11 @@ function syncReopenClosedTabState(): void {
 /** Guard an Edit > Line Operations menu action against a read-only
  *  document — truncated (large-file preview: transforming a preview slice
  *  would silently diverge from the file on disk with no way to save the
- *  result back) or userReadOnly (ROADMAP.md v0.4 Track C: the user
+ *  result back) or userReadOnly (the user
  *  explicitly locked this tab) — then run it. Shares blockedByReadOnly's
  *  dialogs with saveFlow, so both entry points reject the same way.
  *  transformLines/transformSelection/joinLines (sort/unique/reverse/trim/
- *  upper/lowercase/join — ROADMAP.md v0.6 C2 added joinLines, same dispatch
- *  mechanics as the other two) are a raw `view.dispatch` with explicit
+ *  upper/lowercase/join) are a raw `view.dispatch` with explicit
  *  changes, which — unlike a CM6 "command" — does not consult
  *  `state.readOnly` on its own (see editor.ts's `setReadOnly` doc comment),
  *  so this guard is their only protection; move/duplicate/delete are
@@ -3652,7 +3650,7 @@ function syncReopenClosedTabState(): void {
  *  editor.test.ts), but are guarded the same way here for one uniform
  *  rejection dialog regardless of which line operation was invoked.
  *
- *  Generic over `action`'s return value (ROADMAP.md v0.9 C2) so a caller
+ *  Generic over `action`'s return value so a caller
  *  that needs to know what happened — `replace_in_selection`/
  *  `replace_all_in_selection`'s scoped-replace result counts, currently the
  *  only case — can read it back; `undefined` covers both "blocked/no doc"
@@ -3670,7 +3668,7 @@ function runLineOperation<T>(action: () => T): T | undefined {
 
 /**
  * Surfaces the scoped-replace disclosure for `replace_in_selection`/
- * `replace_all_in_selection` (ROADMAP.md v0.9 C2, issue #292's optional
+ * `replace_all_in_selection` (issue #292's optional
  * follow-up) — `result` is `undefined` when `runLineOperation`'s guard
  * blocked the call or the search query was invalid (see editor.ts's
  * `dispatchScopedReplace`), in which case there is nothing to report.
@@ -3712,7 +3710,7 @@ function showScopedReplaceResultIfNeeded(
 /** Whether `encoding` (a canonical encoding_rs name, e.g. "UTF-8",
  *  "UTF-16LE") can represent every Unicode scalar value — used by
  *  `runNormalizeFlow` to skip the representability IPC round trip entirely
- *  for these targets (ROADMAP.md v0.4 Track A: UTF-8/UTF-16 documents are
+ *  for these targets (UTF-8/UTF-16 documents are
  *  always fully representable, so the check can only ever come back
  *  clean), mirroring the same fast path src-tauri/src/normalize.rs's
  *  `check_representability` applies independently on the Rust side. */
@@ -3748,7 +3746,7 @@ type NormalizeGuardOutcome = "apply" | "silent" | "notify" | "frozen";
  * overwhelmingly a keystroke) — the user is still looking right at this
  * tab and just confirmed an operation, so silently discarding it with no
  * explanation would be confusing; the caller shows a dialog. "frozen": the
- * update-install freeze (ROADMAP.md D2, Codex re-review of PR #309) is
+ * update-install freeze (Codex re-review of PR #309) is
  * active — checked *before* `validateIdentity` since freezing never moves
  * `doc.revision` (it blocks edits, it doesn't produce one), so the
  * revision check alone would have no way to notice it and would wrongly
@@ -3770,7 +3768,7 @@ function normalizeGuardOutcome(guard: GuardIdentity, doc: Doc): NormalizeGuardOu
 }
 
 /**
- * Edit > Normalize to NFC/NFD (ROADMAP.md v0.4 Track A) [danger]. Never
+ * Edit > Normalize to NFC/NFD [danger]. Never
  * applies silently:
  *
  * 1. normalize.ts's `planNormalization` computes the result and how many
@@ -3803,9 +3801,8 @@ function normalizeGuardOutcome(guard: GuardIdentity, doc: Doc): NormalizeGuardOu
  * doc comment. Wrapped in `runLineOperation` (see the switch cases below)
  * for the same truncated/userReadOnly guard sort/unique/trim use: a
  * large-file preview's transform would silently diverge from the file on
- * disk with no way to save it back, exactly like those (ROADMAP.md v0.4
- * Track A item 6 — no separate native-menu-disabled wiring needed, this is
- * the same runtime guard).
+ * disk with no way to save it back, exactly like those (no separate
+ * native-menu-disabled wiring needed, this is the same runtime guard).
  *
  * `doc`/the active tab can move on during any of the three await gaps
  * below — a same-tab edit, a tab switch, or the tab closing outright
@@ -3956,15 +3953,15 @@ window.addEventListener("keydown", (event) => {
 
 /**
  * Runs a native-menu command by id. Extracted out of the `mojidori://menu`
- * listener below (ROADMAP.md v0.6 C1) so the Command Palette
+ * listener below so the Command Palette
  * (src/palette.ts's `showPalette`) can dispatch a selected command by
  * calling this exact function directly — a plain synchronous call, not a
  * simulated IPC round trip — guaranteeing the palette can never diverge
  * from what a native menu click does for the same id.
  *
- * Guard audit performed for the palette (ROADMAP.md v0.6 C1's "Danger-lite"
- * acceptance criterion): every case below was checked against three
- * invalid states — no active doc, a truncated large-file preview, and a
+ * Guard audit performed for the palette: every case below was checked
+ * against three invalid states — no active doc, a truncated large-file
+ * preview, and a
  * user-locked read-only tab — since the palette can dispatch any of them
  * with no per-command enabled filtering (documented trade-off, see
  * palette.ts's own module comment). Most cases are either state-
@@ -3975,10 +3972,7 @@ window.addEventListener("keydown", (event) => {
  * already gate through a shared, independently-tested helper:
  * `runLineOperation`'s no-doc + `blockedByReadOnly` check covers every
  * line-operation case (sort/unique/reverse/trim/case/width/normalize/move/
- * duplicate/delete/join — ROADMAP.md v0.6 C2's join_lines/reverse_lines and
- * C3's sort_lines_case_insensitive/sort_lines_numeric included, both added
- * after this audit but through the same guard, as does ROADMAP.md v0.7
- * Track C's insert_datetime); `saveFlow`
+ * duplicate/delete/join, and insert_datetime); `saveFlow`
  * has its own no-doc + `blockedByReadOnly`
  * check; `toggleReadOnly`/`handleGotoLine`/`toggleBookmarkFlow`/
  * `nextBookmarkFlow`/`previousBookmarkFlow` each have their own no-doc
@@ -3987,10 +3981,10 @@ window.addEventListener("keydown", (event) => {
  * guard at all (though `editor.content()` on no active doc never throws
  * either way, it would print whatever the editor singleton currently holds
  * with no basis) — given a defensive `if (!tabs.active) break;` below for
- * consistency with `stream_replace`/`document_info`'s style. ROADMAP.md
- * v0.6 C4's clear_recent_files, added after this audit, joins the
+ * consistency with `stream_replace`/`document_info`'s style.
+ * clear_recent_files, added after this audit, joins the
  * state-independent group above — like open_recent, it never touches the
- * active doc at all. ROADMAP.md v0.7 Track C's replace_in_selection/
+ * active doc at all. replace_in_selection/
  * replace_all_in_selection, added after this audit, join the
  * `runLineOperation`-guarded group above — unlike the surrounding
  * selection-only commands (select_next_occurrence/goto_matching_bracket),
@@ -4098,7 +4092,7 @@ function dispatchMenuCommand(id: string): void {
     case "goto_matching_bracket":
       editor.goToMatchingBracket();
       break;
-    // ROADMAP.md v0.7 Track C [danger]: unlike select_next_occurrence/
+    // [danger]: unlike select_next_occurrence/
     // goto_matching_bracket above, these DO mutate buffer content (they
     // dispatch replacement edits, not just move the selection), so — same
     // reasoning as the Line Operations group below — they go through
@@ -4106,7 +4100,7 @@ function dispatchMenuCommand(id: string): void {
     // guard. The actual matching, `$`-group substitution, and offset
     // bookkeeping are editor.ts's thin `replaceInSelection`/
     // `replaceAllInSelection`, backed by the pure core replacescope.ts.
-    // ROADMAP.md v0.9 C2: both now return a result (`undefined` when
+    // Both now return a result (`undefined` when
     // `runLineOperation`'s own guard blocked the call, or when the search
     // query was invalid — see editor.ts's `dispatchScopedReplace`), which
     // `showScopedReplaceResultIfNeeded` turns into a dialog per
@@ -4130,7 +4124,7 @@ function dispatchMenuCommand(id: string): void {
     case "sort_lines":
       runLineOperation(() => editor.transformLines(sortLines));
       break;
-    // ROADMAP.md v0.6 C3: same family as sort_lines above -- "no
+    // Same family as sort_lines above -- "no
     // selection = whole document" via transformLines, no span logic of
     // their own -- just a different per-line comparison (see lineops.ts's
     // sortLinesCaseInsensitive/sortLinesNumeric doc comments).
@@ -4143,7 +4137,7 @@ function dispatchMenuCommand(id: string): void {
     case "unique_lines":
       runLineOperation(() => editor.transformLines(uniqueLines));
       break;
-    // ROADMAP.md v0.6 C2: same "no selection = whole document" scope as
+    // Same "no selection = whole document" scope as
     // sort/unique above (editor.ts's transformLines) — Reverse Lines has
     // no span rule of its own, unlike Join Lines below.
     case "reverse_lines":
@@ -4152,7 +4146,7 @@ function dispatchMenuCommand(id: string): void {
     case "trim_trailing_whitespace":
       runLineOperation(() => editor.transformLines(trimTrailingWhitespace));
       break;
-    // "Current effective width" (ROADMAP.md v0.4 Track C spec) is CM6's own
+    // "Current effective width" is CM6's own
     // live tabSize — already driven by indentdetect.ts's per-buffer
     // detection via editor.ts's setIndentation (see computeAndShowIndent
     // above) — so reading `editor.snapshot().tabSize` fresh at invocation
@@ -4179,7 +4173,7 @@ function dispatchMenuCommand(id: string): void {
     case "delete_line":
       runLineOperation(() => editor.deleteLine());
       break;
-    // ROADMAP.md v0.6 C2: unlike every other case in this group,
+    // Unlike every other case in this group,
     // editor.joinLines has its own span rule (current line + the next
     // one when there's no selection, mainstream Join Lines convention —
     // see editor.ts's joinLinesSpanInDoc), not transformLines' "whole
@@ -4194,7 +4188,7 @@ function dispatchMenuCommand(id: string): void {
     case "lowercase":
       runLineOperation(() => editor.transformSelection(lowerCase));
       break;
-    // ROADMAP.md v0.4 Track A: FF01-FF5E <-> ASCII plus ideographic space
+    // FF01-FF5E <-> ASCII plus ideographic space
     // <-> plain space (see lineops.ts toFullWidth/toHalfWidth docs). A
     // transformSelection like uppercase/lowercase above, not
     // transformLines: this is a character-level substitution with no
@@ -4206,7 +4200,7 @@ function dispatchMenuCommand(id: string): void {
     case "to_half_width":
       runLineOperation(() => editor.transformSelection(toHalfWidth));
       break;
-    // ROADMAP.md v0.4 Track A [danger]: unlike the transforms above,
+    // [danger]: unlike the transforms above,
     // `runNormalizeFlow` is async (confirm dialogs, a representability IPC
     // round trip) and decides for itself whether there is anything to
     // apply at all — see its own doc comment. `runLineOperation` still
@@ -4217,7 +4211,7 @@ function dispatchMenuCommand(id: string): void {
     case "normalize_nfd":
       runLineOperation(() => void runNormalizeFlow("NFD"));
       break;
-    // ROADMAP.md v0.7 Track C stretch: inserts a localized "now" timestamp
+    // Inserts a localized "now" timestamp
     // at the cursor, replacing the selection if there is one
     // (editor.ts's insertTextAtCursor — CM6 replaceSelection semantics).
     // A buffer mutation, not a selection/navigation command, so it goes
@@ -4263,7 +4257,7 @@ function dispatchMenuCommand(id: string): void {
       }
       break;
     }
-    // Read-only trust surface (ROADMAP.md v0.6 E1): no truncated/read-only
+    // Read-only trust surface: no truncated/read-only
     // guard needed (nothing here mutates the document) — only a no-active-
     // tab guard, same as stream_replace above. See docinfo.ts's module doc
     // comment for the untitled-tab (buffer-only) and truncated-window
@@ -4286,14 +4280,14 @@ function dispatchMenuCommand(id: string): void {
       });
       break;
     }
-    // ROADMAP.md D2 signing + auto-update: same flow the startup
+    // Signing + auto-update: same flow the startup
     // background check runs, but non-silent — see updater.ts's own doc
     // comment on checkForUpdatesAndPrompt's `silent` option.
     case "check_for_updates":
       void checkForUpdatesAndPrompt(updaterDeps, { silent: false });
       break;
     case "print": {
-      // Defensive no-doc guard (ROADMAP.md v0.6 C1 palette dispatch-safety
+      // Defensive no-doc guard (palette dispatch-safety
       // audit, this function's own doc comment above) — structurally
       // near-impossible in practice (closeTab always leaves at least one
       // tab open), but costs nothing and matches stream_replace/
@@ -4315,7 +4309,7 @@ function dispatchMenuCommand(id: string): void {
         });
       break;
     }
-    // Command Palette (Mod+Shift+P; ROADMAP.md v0.6 C1): fetches the
+    // Command Palette (Mod+Shift+P): fetches the
     // current-locale command list fresh on every open (cheap — a pure
     // static-table lookup on the Rust side, see menu.rs `palette_commands`
     // — so there is no stale-language cache to invalidate when the user
@@ -4392,8 +4386,8 @@ function updateFlushSignature(): string {
   return tabs.docs.map((doc) => `${doc.id}:${doc.revision}`).join("|");
 }
 
-/** Hot-exit flush for the updater's install-and-restart flow (ROADMAP.md
- *  D2, src/updater.ts's `UpdaterDeps.flushForExit`). Deliberately mirrors —
+/** Hot-exit flush for the updater's install-and-restart flow
+ *  (src/updater.ts's `UpdaterDeps.flushForExit`). Deliberately mirrors —
  *  rather than shares — onCloseRequested's own flush loop just below:
  *  `plugin:process|restart` bypasses onCloseRequested entirely (Tauri's
  *  `request_restart` skips per-window close events), so the updater needs
@@ -4536,7 +4530,7 @@ async function handleCloseRequest(event: CloseRequestedEvent): Promise<boolean> 
       // older backup too — errs on the keep-more side. Through
       // sessionPersist, not a bare call: this must wait for whatever a
       // just-landed backup flush (see persistSession above) already
-      // queued, or this final write could race it (v0.7 Track R).
+      // queued, or this final write could race it.
       await writeSessionBeforeClosing(timeout);
       // destroy() closes without re-emitting a close request.
       void getCurrentWindow().destroy();
@@ -4625,7 +4619,7 @@ async function restoreFromBackup(
     dirty: true,
     revision: 0,
     truncated: false,
-    // Restored from the session (ROADMAP.md v0.4 Track C) — defaults to
+    // Restored from the session — defaults to
     // false via `??` for a session file written before this field existed
     // (see session.rs SessionFile.user_read_only's own #[serde(default)]).
     userReadOnly: file.userReadOnly ?? false,
@@ -4956,7 +4950,7 @@ void (async () => {
     const elapsedMs = performance.now() - openStart;
     void reportOpenfileReady(elapsedMs).catch(() => {});
   }
-  // ROADMAP.md D2 signing + auto-update: a background check, deferred
+  // Signing + auto-update: a background check, deferred
   // behind a delay so it can never compete with the startup-critical work
   // above (session restore, pending-file opens, the cold-start probe) —
   // startup-bench.mjs times against that work finishing, not this.

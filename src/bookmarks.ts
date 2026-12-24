@@ -1,5 +1,5 @@
 // Pure helpers for the Edit menu's Toggle/Next/Previous Bookmark commands
-// (ROADMAP.md Track B, line-offset index). Line numbers are 1-based
+// (line-offset index). Line numbers are 1-based
 // absolute file lines, matching every other user-facing line number in the
 // app (goto.ts, editor.ts goToLine, the status-bar cursor position). Not
 // persisted across sessions — see tabs.ts `Doc.bookmarks`.

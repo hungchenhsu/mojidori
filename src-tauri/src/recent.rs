@@ -42,7 +42,7 @@ fn cleared_list() -> Vec<String> {
     Vec::new()
 }
 
-/// Empty the recent list (ROADMAP.md v0.6 C4: File > Clear Recently
+/// Empty the recent list (File > Clear Recently
 /// Opened). Same shape as `add_recent_file`: writes `recent.json` via
 /// `store::write_json` and returns the resulting list so the frontend can
 /// replace its cached `recentFiles` with the exact value now on disk.
@@ -136,7 +136,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    // --- Per-module corruption regression (ROADMAP.md v0.7 Track V) --------
+    // --- Per-module corruption regression --------
     //
     // Same rationale as session.rs / prefs.rs's blocks of the same name:
     // `load_recent_files` takes an `AppHandle<R>` this crate cannot mock

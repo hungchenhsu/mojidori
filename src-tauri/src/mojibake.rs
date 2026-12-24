@@ -100,8 +100,8 @@ use serde::Serialize;
 ///
 /// ISO-8859-5 hypotheses (`windows-1251`/`KOI8-R` ↔ `ISO-8859-5`) were
 /// evaluated for issue #182 and left out too: ISO-8859-5 is the least
-/// common of the three encodings in real-world Cyrillic mojibake (curated
-/// per E1 mainly for IANA mail-standard completeness), and empirically the
+/// common of the three encodings in real-world Cyrillic mojibake (in the
+/// picker mainly for IANA mail-standard completeness), and empirically the
 /// (windows-1251, ISO-8859-5) / (ISO-8859-5, windows-1251) pairing is
 /// actively ambiguous rather than merely lower-priority: genuine
 /// ISO-8859-5 bytes mis-decoded as windows-1251 pass every gate --
@@ -116,7 +116,7 @@ use serde::Serialize;
 /// reproducing case.
 ///
 /// `(WINDOWS_1252, EUC_JP)` -- genuine EUC-JP bytes mis-decoded as
-/// windows-1252 -- was evaluated for ROADMAP v0.6 E2 and passed both
+/// windows-1252 -- was evaluated for v0.6 and passed both
 /// required gates, so unlike the three exclusions just above, this one
 /// was *included*. Gate 1 (reachability): chardetng 0.1.17 carries a
 /// real, positively-detected EUC-JP candidate (`EucJpCandidate` /
@@ -135,10 +135,10 @@ use serde::Serialize;
 /// their own genuine mojibake
 /// (`windows1252_eucjp_pair_does_not_shadow_existing_cjk_pairs`).
 ///
-/// **ROADMAP v0.7 Track E mojibake-pair investigation batch** evaluated
+/// **v0.7 mojibake-pair investigation batch** evaluated
 /// five more candidates with the same dual-gate process, cheapest-death-
 /// first per the planning review; all five passed and were admitted --
-/// this batch, unlike issue #182's and v0.6 E2's, found no rejections.
+/// this batch, unlike issue #182's and v0.6's, found no rejections.
 ///
 /// `(WINDOWS_1251, UTF_8)` -- Cyrillic UTF-8 mis-decoded as windows-1251,
 /// the same shape as the already-admitted `(WINDOWS_1252, UTF_8)`.
@@ -258,7 +258,7 @@ use serde::Serialize;
 /// on real Vietnamese (`no_candidates_for_normal_vietnamese_text`); no
 /// shadowing (`windows1258_utf8_pair_does_not_shadow_sibling_single_byte_
 /// pairs`, `new_windows125x_pairs_do_not_shadow_each_other`).
-/// `docs/archive/roadmap-completed-cycles.md`'s v0.5 Track E1 record raised
+/// `docs/archive/roadmap-completed-cycles.md`'s v0.5 record raised
 /// a combining-character non-injectivity concern for windows-1258's
 /// round-trip-fuzz encode-filter pool; a direct probe of the encoder for
 /// this batch found that concern does not transfer here as might be
@@ -301,7 +301,7 @@ use serde::Serialize;
 /// (`windows1253_utf8_pair_does_not_shadow_sibling_single_byte_pairs`,
 /// `new_windows125x_pairs_do_not_shadow_each_other`).
 ///
-/// This three-pair batch (ROADMAP v0.9 B1) was evaluated against six
+/// This three-pair batch was evaluated against six
 /// windows-125x-family candidates chardetng 0.1.17 has no coverage for
 /// yet, capped at three per batch; the other three:
 /// - `(WINDOWS_1255, UTF_8)` (Hebrew) passed every gate identically to the
@@ -330,7 +330,7 @@ pub(crate) const REPAIR_PAIRS: [(&Encoding, &Encoding); 17] = [
     (WINDOWS_1252, BIG5),
     (WINDOWS_1252, SHIFT_JIS),
     (WINDOWS_1252, EUC_KR),
-    // ROADMAP v0.6 E2: see the doc comment above for the two-gate
+    // v0.6: see the doc comment above for the two-gate
     // evaluation this pair passed.
     (WINDOWS_1252, EUC_JP),
     (BIG5, UTF_8),
@@ -339,14 +339,14 @@ pub(crate) const REPAIR_PAIRS: [(&Encoding, &Encoding); 17] = [
     // Issue #182: genuine windows-1251 bytes mis-decoded as KOI8-R --
     // see the doc comment above for why only this direction is listed.
     (KOI8_R, WINDOWS_1251),
-    // ROADMAP v0.7 Track E mojibake-pair investigation batch: see the
+    // v0.7 mojibake-pair investigation batch: see the
     // doc comment above for each pair's two-gate evaluation.
     (WINDOWS_1251, UTF_8),
     (EUC_KR, UTF_8),
     (EUC_JP, UTF_8),
     (WINDOWS_1250, UTF_8),
     (KOI8_U, WINDOWS_1251),
-    // ROADMAP v0.9 Track B1 mojibake-pair investigation batch: see the
+    // v0.9 mojibake-pair investigation batch: see the
     // doc comment above for each pair's two-gate evaluation and the
     // rejected/deferred candidates from the same investigation.
     (WINDOWS_1256, UTF_8),
@@ -770,7 +770,7 @@ mod tests {
     /// `80..=A0`, which Big5 rejects as a trail byte -- avoided here.)
     const LATIN1_SUPPLEMENT_TEXT: &str = "café où l'étoile étée ça résumé vécu ôté née bébé";
 
-    /// ROADMAP v0.6 E2 evaluation fixture: diverse EUC-JP text for the
+    /// v0.6 evaluation fixture: diverse EUC-JP text for the
     /// (WINDOWS_1252, EUC_JP) mojibake pair under evaluation. Three
     /// unrelated-topic sentences (weather, a library/cafe visit, an
     /// evening meal) so the fixture exercises kanji, hiragana, *and*
@@ -781,7 +781,7 @@ mod tests {
     /// Shift_JIS fixture under a different label.
     const EUC_JP_TEXT: &str = "今日は朝から雨が降っていて、少し肌寒い一日でした。図書館で新しい小説を借り、カフェでコーヒーを飲みながら静かな時間を過ごしました。夕方には近所の店で温かい料理を食べて、心も体も温まりました。";
 
-    /// ROADMAP v0.6 E2 evaluation fixture: realistic French prose using
+    /// v0.6 evaluation fixture: realistic French prose using
     /// common windows-1252 Western-European accented characters (é, è, ê,
     /// ô, ç, ù) in natural sentences. Unlike `LATIN1_SUPPLEMENT_TEXT`
     /// above -- deliberately restricted to lowercase U+00E1..=U+00FF for
@@ -790,7 +790,7 @@ mod tests {
     /// the false-positive check below.
     const WESTERN_EUROPEAN_TEXT: &str = "Le café est déjà prêt, mais l'hôtel n'a pas encore reçu la réservation. Où puis-je trouver une pharmacie près d'ici ? C'est très important pour moi.";
 
-    /// v0.7 Track E evaluation fixture: realistic Russian prose for the
+    /// v0.7 evaluation fixture: realistic Russian prose for the
     /// (windows-1251, UTF-8) pair, deliberately distinct from `RUSSIAN_TEXT`
     /// above (that pangram is reserved for the KOI8-R/ISO-8859-5
     /// evaluations) so this pair's evaluation is not just re-running that
@@ -798,7 +798,7 @@ mod tests {
     /// three-topic shape as `EUC_JP_TEXT`.
     const WINDOWS1251_UTF8_RUSSIAN_TEXT: &str = "Сегодня утром шёл сильный дождь, и улицы были почти пустыми. Мы зашли в маленькое кафе выпить горячего чая и почитать книгу. Вечером небо прояснилось, и мы решили прогуляться в парке перед ужином.";
 
-    /// v0.7 Track E evaluation fixture: realistic Polish prose for the
+    /// v0.7 evaluation fixture: realistic Polish prose for the
     /// (windows-1250, UTF-8) pair -- Central European script was not
     /// previously represented in this file at all (every existing
     /// single-byte fixture above is either Western European or Cyrillic).
@@ -808,7 +808,7 @@ mod tests {
     /// ć ę ł ń ó ś ź ż each appear at least once).
     const WINDOWS1250_UTF8_POLISH_TEXT: &str = "Dzisiaj słońce świeci jasno, a księżyc będzie pięknie widoczny nad górami. Mój dziadek mówi, że źle się czuje, gdy pogoda się zmienia, więc wolę być ostrożny i mieć gorącą herbatę pod ręką.";
 
-    /// v0.7 Track E evaluation fixture: realistic Ukrainian prose for the
+    /// v0.7 evaluation fixture: realistic Ukrainian prose for the
     /// (KOI8-U, windows-1251) pair, deliberately using the four letters (і,
     /// ї, є, ґ) that distinguish Ukrainian from Russian -- exactly the
     /// letters KOI8-U adds over KOI8-R (see `koi8_r_can_never_be_confirmed_
@@ -818,7 +818,7 @@ mod tests {
     /// `koi8u_windows1251_pair_does_not_shadow_existing_koi8r_pair` below).
     const KOI8U_WINDOWS1251_UKRAINIAN_TEXT: &str = "Україна – це моя батьківщина. У Києві є багато гарних парків. Я люблю пити чай і їсти смачну їжу. Мій дідусь вирощує квіти у своєму ґрунті.";
 
-    /// v0.9 Track B1 evaluation fixture: realistic Arabic prose for the
+    /// v0.9 evaluation fixture: realistic Arabic prose for the
     /// (windows-1256, UTF-8) pair -- windows-1256 is, like windows-1250/
     /// 1251/1252, a "total" single-byte decoder (confirmed in the batch's
     /// investigation record: decoding every byte 0x00..=0xFF individually
@@ -835,7 +835,7 @@ mod tests {
     /// meaning check.
     const ARABIC_TEXT: &str = "اليوم الطقس جميل جدًا والشمس مشرقة. ذهبنا إلى الحديقة مع العائلة ولعبنا هناك طويلاً. في المساء تناولنا عشاءً لذيذًا مع الأصدقاء.";
 
-    /// v0.9 Track B1 evaluation fixture: realistic Vietnamese prose for the
+    /// v0.9 evaluation fixture: realistic Vietnamese prose for the
     /// (windows-1258, UTF-8) pair -- windows-1258 is also a total
     /// single-byte decoder. Same three-sentence shape as `ARABIC_TEXT`
     /// above. Exercises a wide spread of Vietnamese tone-mark diacritics
@@ -858,7 +858,7 @@ mod tests {
     /// investigation record) -- same caveat as `ARABIC_TEXT`.
     const VIETNAMESE_TEXT: &str = "Hôm nay thời tiết rất đẹp và nắng ấm áp. Chúng tôi đi dạo trong công viên cùng gia đình và chơi bóng ở đó rất lâu. Buổi tối chúng tôi ăn một bữa tối ngon miệng cùng bạn bè.";
 
-    /// v0.9 Track B1 evaluation fixture: realistic Greek prose for the
+    /// v0.9 evaluation fixture: realistic Greek prose for the
     /// (windows-1253, UTF-8) pair. Unlike windows-1250/1251/1252/1256/1258,
     /// windows-1253 is *not* a total single-byte decoder -- three byte
     /// values (`0xAA`, `0xD2`, `0xFF`) are unassigned (confirmed in the
@@ -961,7 +961,7 @@ mod tests {
         assert_eq!(repaired, SHIFT_JIS_TEXT);
     }
 
-    /// ROADMAP v0.6 E2, gate 1 (reachability): genuine EUC-JP bytes
+    /// v0.6, gate 1 (reachability): genuine EUC-JP bytes
     /// mis-decoded as windows-1252, same shape as
     /// `repairs_shiftjis_misdecoded_as_windows1252` above. chardetng
     /// 0.1.17 carries a real, positively-detected EUC-JP candidate
@@ -1123,7 +1123,7 @@ mod tests {
         );
     }
 
-    /// ROADMAP v0.6 E2, gate 2a (false-positive check): a real, correctly-
+    /// v0.6, gate 2a (false-positive check): a real, correctly-
     /// decoded windows-1252 Western-European document -- never touched by
     /// any mis-decode -- must not trigger the new (WINDOWS_1252, EUC_JP)
     /// hypothesis. Same family as `no_candidates_for_normal_japanese`
@@ -1351,12 +1351,12 @@ mod tests {
         );
     }
 
-    /// ROADMAP v0.6 E2, gate 2b (mutual-ambiguity check): same shape as
+    /// v0.6, gate 2b (mutual-ambiguity check): same shape as
     /// `windows1251_iso88595_hypotheses_are_mutually_ambiguous` above, but
     /// checking the *reverse* of the pair under evaluation here. Genuine
     /// EUC-JP bytes mis-decoded as windows-1252 pass the forward
-    /// hypothesis, (WINDOWS_1252, EUC_JP) -- the one ROADMAP v0.6 E2 asks
-    /// to evaluate -- and recover the real text. Unlike the ISO-8859-5
+    /// hypothesis, (WINDOWS_1252, EUC_JP) -- the one under
+    /// evaluation -- and recover the real text. Unlike the ISO-8859-5
     /// case, the reversed hypothesis, (EUC_JP, WINDOWS_1252) (i.e. "this
     /// text is EUC-JP-decoded bytes that were really windows-1252"), must
     /// NOT also pass: if it did, the same mojibake string would have two
@@ -1387,7 +1387,7 @@ mod tests {
         );
     }
 
-    /// ROADMAP v0.6 E2, gate 2c (interaction with the nine pairs that
+    /// v0.6, gate 2c (interaction with the nine pairs that
     /// predate this evaluation): the new (WINDOWS_1252, EUC_JP)
     /// hypothesis must not shadow an existing pair's correct hit on real
     /// mojibake. Reuses the same
@@ -1483,8 +1483,8 @@ mod tests {
     }
 
     // ----------------------------------------------------------------
-    // v0.7 Track E mojibake-pair investigation batch. Each admitted pair
-    // below gets the same four-test shape ROADMAP v0.6 E2 established for
+    // v0.7 mojibake-pair investigation batch. Each admitted pair
+    // below gets the same four-test shape v0.6 established for
     // (WINDOWS_1252, EUC_JP) (see that pair's tests above, ~line 566):
     // reachability/correctness, a pair-scoped false-positive check, reverse-
     // hypothesis rejection, and a non-shadowing check against the pairs
@@ -2069,8 +2069,8 @@ mod tests {
     }
 
     // ----------------------------------------------------------------
-    // v0.9 Track B1 mojibake-pair investigation batch: three more pairs,
-    // same dual-gate process as v0.7 Track E, evaluated in a dedicated
+    // v0.9 mojibake-pair investigation batch: three more pairs,
+    // same dual-gate process as v0.7, evaluated in a dedicated
     // investigation record before implementation (see the PR description
     // for the full writeup, including rejected/deferred candidates:
     // windows-1257 rejected structurally -- chardetng's own README says
@@ -2082,7 +2082,7 @@ mod tests {
     // 1254 (Turkish) passed every gate but was deprioritized as a
     // low-marginal-value duplicate of the already-admitted (windows-1252,
     // UTF-8) pair for most real Turkish mojibake). Each pair below gets
-    // the same four-test shape v0.6 E2/v0.7 Track E established: forward
+    // the same four-test shape v0.6/v0.7 established: forward
     // reachability/correctness, a pair-scoped false-positive check,
     // reverse-hypothesis rejection, and non-shadowing checks against the
     // sibling single-byte `(*, UTF_8)` pairs and each other.
@@ -2395,8 +2395,8 @@ mod tests {
     }
 
     // ----------------------------------------------------------------
-    // v0.9 Track B1 aggregate ranking-regression gate. `REPAIR_PAIRS` is a
-    // manually-grown list (10 pairs pre-v0.7, 15 after v0.7 Track E); every
+    // v0.9 aggregate ranking-regression gate. `REPAIR_PAIRS` is a
+    // manually-grown list (10 pairs pre-v0.7, 15 after v0.7); every
     // individual `repairs_*` test above proves its own pair's fixture is
     // *found* by `detect_mojibake`, but none of them prove it is not
     // *outranked* once the list has grown this large. `RankCase`/
@@ -2558,7 +2558,7 @@ mod tests {
                 original: WINDOWS_1251,
                 fixture: KOI8U_WINDOWS1251_UKRAINIAN_TEXT,
             },
-            // ROADMAP v0.9 Track B1.
+            // v0.9.
             RankCase {
                 intermediate: WINDOWS_1256,
                 original: UTF_8,

@@ -66,16 +66,16 @@ let current: Preferences = {
   // is visually noisier and better opt-in.
   indentGuides: true,
   // Default on too, but for a different reason than indentGuides: this is
-  // a trust/security signal (ROADMAP.md v0.4 Track A — bidi-control/
+  // a trust/security signal (bidi-control/
   // zero-width character highlighting), not a convenience aid, so it
   // should be visible without the user having to know to opt in.
   suspiciousChars: true,
-  // Fallback tab width (ROADMAP.md v0.4 Track C) — used only when per-buffer
+  // Fallback tab width — used only when per-buffer
   // indentation detection can't confidently infer one (see editor.ts
   // `detectIndentationOf`/`setIndentation`); 4 matches the common default
   // across editors (VS Code, Sublime, JetBrains) and prefs.rs's own default.
-  // No Preferences-dialog control for this yet (deliberately out of scope
-  // for this cycle — detection covers the common case), so it only ever
+  // No Preferences-dialog control for this yet (detection covers
+  // the common case), so it only ever
   // changes by hand-editing preferences.json.
   indentWidth: 4,
   extensionEncodings: [],
@@ -134,7 +134,7 @@ function applyAll(): void {
   editorRef?.setLocale(locale);
 }
 
-/** Serializes every on-disk preferences write (v0.7 Track R, following PR
+/** Serializes every on-disk preferences write (v0.7, following PR
  *  #270's recentOps pattern in main.ts): savePreferences's IPC calls can
  *  resolve out of order, so an in-flight write from an earlier toggle
  *  finishing after a later one's would overwrite preferences.json with a
@@ -205,7 +205,7 @@ export function toggleIndentGuides(): void {
 }
 
 /** Toggle inline highlighting of the suspicious/invisible character audit
- *  (driven by the View menu check item; ROADMAP.md v0.4 Track A) and
+ *  (driven by the View menu check item) and
  *  persist. Only affects the inline highlight — the status-bar count is
  *  independent (see main.ts `computeAndShowSuspiciousChars`). */
 export function toggleSuspiciousChars(): void {
@@ -595,7 +595,7 @@ export function showPreferencesDialog(): void {
       // when they are not — keep the dialog open so they can see the
       // failure and retry Save, or Cancel/Escape out (v0.6 V2
       // IPC-error-surfacing audit #4). Still through prefsOps like every
-      // other write (v0.7 Track R), so this can't race an ambient toggle
+      // other write (v0.7), so this can't race an ambient toggle
       // either.
       await messageDialog(String(error), {
         title: t("dialog.preferencesSaveFailedTitle"),

@@ -154,7 +154,7 @@ describe("showPreferencesDialog Save button", () => {
     expect(messageDialog).not.toHaveBeenCalled();
   });
 
-  // ROADMAP.md v0.7 Track C "trim trailing whitespace on save": the
+  // "trim trailing whitespace on save": the
   // Preferences dialog's own checkbox for the opt-in preference.
   describe("trim-trailing-whitespace-on-save checkbox", () => {
     // #303: the checkbox's documented scope limit (only active-tab saves
@@ -219,7 +219,7 @@ describe("showPreferencesDialog Save button", () => {
   });
 });
 
-// v0.7 Track R: every savePreferences call site (the ambient toggles below
+// v0.7: every savePreferences call site (the ambient toggles below
 // and the dialog Save button above) is serialized through preferences.ts's
 // prefsOps queue instead of firing IPC calls directly. Regression coverage
 // for the same race PR #270 closed for recent files — see prefsOps's own

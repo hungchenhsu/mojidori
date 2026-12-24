@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { shouldTrimTrailingWhitespaceOnSave } from "./trimonsave";
 
-// ROADMAP.md v0.7 Track C "trim trailing whitespace on save" — full branch
+// "trim trailing whitespace on save" — full branch
 // table for the gate main.ts's runSaveFlow consults right before capturing
 // a save's content. See trimonsave.ts's own doc comment for why this is
 // pulled out as a pure function instead of only being reachable through the

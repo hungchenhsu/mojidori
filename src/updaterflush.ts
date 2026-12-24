@@ -1,5 +1,5 @@
-// Bounded-retry wrapper for the updater's hot-exit flush (ROADMAP.md D2,
-// Codex re-review of PR #309): re-verifies that nothing changed between a
+// Bounded-retry wrapper for the updater's hot-exit flush (Codex re-review of
+// PR #309): re-verifies that nothing changed between a
 // flush pass's start and end by comparing a caller-supplied signature,
 // retrying the whole pass (up to `maxRetries` times) if it did, rather
 // than trusting a snapshot that may already be stale. Pulled out of

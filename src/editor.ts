@@ -1,4 +1,5 @@
-// The only module allowed to import CodeMirror. Everything else sees the
+// Besides its theme (editor-theme.ts), the only module allowed to import
+// CodeMirror. Everything else sees the
 // editor through this interface and the opaque EditorBuffer type, so the
 // editor surface stays swappable (see ARCHITECTURE.md).
 import { basicSetup, EditorView } from "codemirror";
@@ -81,7 +82,7 @@ import { isNfcChunked } from "./normalize";
 
 export type EditorBuffer = EditorState;
 
-/** The outcome of a scoped Replace/Replace All (ROADMAP.md v0.9 C2) —
+/** The outcome of a scoped Replace/Replace All —
  *  `EditorHandle.replaceInSelection`/`replaceAllInSelection`'s return value
  *  when the query was valid (see those methods' doc comments for the
  *  `undefined` case). Mirrors `replacescope.ts`'s `ReplaceScopeResult`
@@ -130,8 +131,8 @@ export interface EditorHandle {
   /**
    * Replace just the first match of the current search query (whatever
    * `@codemirror/search`'s panel currently holds, read via
-   * `getSearchQuery`) found within the live buffer's selection — ROADMAP.md
-   * v0.7 Track C "Replace in Selection" [danger]. `@codemirror/search` has
+   * `getSearchQuery`) found within the live buffer's selection —
+   * "Replace in Selection" [danger]. `@codemirror/search` has
    * no concept of scoping Replace/Replace All to a selection; the actual
    * matching, `$`-group substitution, and post-replace offset bookkeeping
    * live in the pure core module replacescope.ts (100% vitest-covered,
@@ -144,14 +145,14 @@ export interface EditorHandle {
    * in exactly that invalid-query case; otherwise returns how many matches
    * were replaced (`0` when no range contained one) and how many additional
    * NFKD-normalized-equivalent matches were found but skipped for not being
-   * `precise` (ROADMAP.md v0.9 C2 — always `0` in regexp mode; see
+   * `precise` (always `0` in regexp mode; see
    * `replacescope.ts`'s `ReplaceScopeResult.skippedNonPrecise`), so
    * `main.ts`'s caller can decide whether to surface
    * `buildReplaceScopeResultMessage`.
    */
   replaceInSelection(): ScopedReplaceResult | undefined;
   /** Replace every match of the current search query found within the live
-   *  buffer's selection — ROADMAP.md v0.7 Track C "Replace All in
+   *  buffer's selection — "Replace All in
    *  Selection" [danger]. Same core, same no-op/return contract, same thin
    *  binding as `replaceInSelection` above; see that method's doc comment. */
   replaceAllInSelection(): ScopedReplaceResult | undefined;
@@ -184,7 +185,7 @@ export interface EditorHandle {
   setIndentGuides(enabled: boolean): void;
   /**
    * Toggle inline highlighting of the curated invisible/ambiguous
-   * character audit (ROADMAP.md v0.4 Track A; see suspiciouschars.ts and
+   * character audit (see suspiciouschars.ts and
    * `suspiciousCharsExtension` below) — bidi controls, zero-width
    * characters, and whitespace variants each get a readable bracketed
    * label (`[RLO]`, `[ZWSP]`, …) instead of rendering invisibly or as a
@@ -200,8 +201,8 @@ export interface EditorHandle {
    */
   setSuspiciousChars(enabled: boolean): void;
   /**
-   * Toggle the live buffer's user-driven read-only lock (ROADMAP.md v0.4
-   * Track C per-tab read-only mode), reconfiguring the same
+   * Toggle the live buffer's user-driven read-only lock,
+   * reconfiguring the same
    * `EditorState.readOnly`/`EditorView.editable` extension pair a
    * truncated large-file preview already gets fixed at construction (see
    * `newBuffer`'s `readOnly` param) — CM6's `readOnly` facet combines every
@@ -232,8 +233,8 @@ export interface EditorHandle {
    */
   setReadOnly(enabled: boolean): void;
   /**
-   * Apply a detected indentation style (indentdetect.ts, ROADMAP.md v0.4
-   * Track C) to the live buffer's CM6 `indentUnit`/`tabSize` — reconfigured
+   * Apply a detected indentation style (indentdetect.ts) to the live buffer's
+   * CM6 `indentUnit`/`tabSize` — reconfigured
    * via a dedicated Compartment, mirroring `setReadOnly`/`setLanguage`'s
    * per-buffer (not global-preference) pattern above: this is content-
    * derived per document, not a shared user preference like wrapping/
@@ -314,7 +315,7 @@ export interface EditorHandle {
    * `select_next_occurrence` — no native accelerator there, same
    * double-fire reasoning as `moveLineUp` above). Relies on
    * `EditorState.allowMultipleSelections` being on (it is: `basicSetup`
-   * sets it, see ROADMAP.md Track C) — without it, CM6's own transaction
+   * sets it) — without it, CM6's own transaction
    * pipeline would collapse the added range straight back down to one
    * (see editor.test.ts's `allowMultipleSelections` suite).
    */
@@ -376,7 +377,7 @@ export interface EditorHandle {
    * current line plus the next one, or — with a selection already
    * spanning two or more lines — exactly those lines (same line-boundary
    * expansion `transformLines` uses). Used by the Edit > Line Operations
-   * menu's Join Lines item (ROADMAP.md v0.6 C2). Unlike `transformLines`'s
+   * menu's Join Lines item. Unlike `transformLines`'s
    * empty-selection-means-whole-document default, a single line here (a
    * plain cursor, or a selection confined to one line) means "join with
    * the next line" instead — mainstream Join Lines convention (VS Code,
@@ -411,7 +412,7 @@ export interface EditorHandle {
    * directly rather than through a `@codemirror/commands` "command"
    * function (a thin wrapper, same shape as `moveLineUp`/
    * `goToMatchingBracket` above). Used by the Edit > Insert Date/Time
-   * command (ROADMAP.md v0.7 Track C stretch; see insertdatetime.ts's
+   * command (see insertdatetime.ts's
    * `formatInsertDateTime` for what `text` actually is). The cursor ends up
    * immediately after the inserted text: `replaceSelection` collapses each
    * selection range to `EditorSelection.cursor(range.from + text.length)`
@@ -440,7 +441,7 @@ export function cursorOf(buffer: EditorBuffer): number {
 /**
  * The single Unicode code point immediately before the cursor in `buffer`
  * (the character a Backspace would delete) — status-bar character
- * inspector (ROADMAP.md v0.4 Track A). Returns `null` at a line start
+ * inspector. Returns `null` at a line start
  * (`pos` equal to its line's `.from`, which also covers the empty-document
  * case): the character immediately before a line start is the *previous*
  * line's own trailing newline, not anything in the line the cursor is
@@ -510,8 +511,8 @@ function computeTrimChanges(state: EditorState): { from: number; to: number }[] 
  * function's resulting `.doc`/`.selection`/history is equivalent to
  * dispatching the same spec live.
  *
- * Two design choices, both ROADMAP.md v0.7 Track C ("trim trailing
- * whitespace on save", adversarial-review addition) and both verified
+ * Two design choices, both for "trim trailing
+ * whitespace on save" and both verified
  * against node_modules/@codemirror/commands/dist/index.js rather than
  * assumed:
  *
@@ -598,7 +599,7 @@ function statsForRange(
 }
 
 /**
- * Char/word/line statistics for `buffer` (ROADMAP.md v0.4 Track C): the
+ * Char/word/line statistics for `buffer`: the
  * whole document when nothing is selected, or summed across every
  * non-empty selection range when one or more exist (multi-cursor
  * selections sum every range, matching the spec). Never calls
@@ -637,8 +638,8 @@ export function textStatsOf(buffer: EditorBuffer): DocumentTextStats {
 }
 
 /**
- * Total count of curated invisible/ambiguous characters (ROADMAP.md v0.4
- * Track A; see suspiciouschars.ts) across the whole document — always
+ * Total count of curated invisible/ambiguous characters (see
+ * suspiciouschars.ts) across the whole document — always
  * whole-document, unlike `textStatsOf` above, since the audit is about
  * what the *file* contains, not what's currently selected.
  *
@@ -655,7 +656,7 @@ export function textStatsOf(buffer: EditorBuffer): DocumentTextStats {
  * windows, exactly like `textStatsOf` — see main.ts's
  * `computeAndShowSuspiciousChars` doc comment for why hiding (not a
  * "window"-qualified partial count) is the chosen truncated-window
- * semantics, matching the Track C text-stats precedent.
+ * semantics, matching the text-stats precedent.
  */
 export function suspiciousCharCountOf(buffer: EditorBuffer): number {
   let count = 0;
@@ -667,7 +668,7 @@ export function suspiciousCharCountOf(buffer: EditorBuffer): number {
 
 /**
  * Whether `buffer`'s content is not already fully NFC-normalized
- * (ROADMAP.md v0.4 Track A status-bar marker) [danger]. Feeds `Text.iter()`
+ * (status-bar marker) [danger]. Feeds `Text.iter()`
  * chunk by chunk into normalize.ts's `isNfcChunked`, never materializing the
  * whole document as one string via `doc.toString()` first — same
  * "don't defeat the point of chunking" reasoning as `statsForRange` above.
@@ -1081,7 +1082,7 @@ const eolMarks = ViewPlugin.fromClass(
  *  built-in for end-of-line marks). */
 const invisiblesExtension: Extension = [highlightWhitespace(), eolMarks];
 
-// ---- Suspicious/invisible character audit (ROADMAP.md v0.4 Track A; see
+// ---- Suspicious/invisible character audit (see
 // suspiciouschars.ts for the curated table this overlays). `basicSetup`
 // (bundled into this file's own `extensions` below) already installs a
 // bare `highlightSpecialChars()` with no config — CM6's own default
@@ -1143,7 +1144,7 @@ const suspiciousCharsExtension: Extension = highlightSpecialChars({
   ) => HTMLElement,
 });
 
-// ---- Indent guides (ROADMAP.md Track C / issue #74): vertical lines at
+// ---- Indent guides (issue #74): vertical lines at
 // each full tab-stop of a line's leading whitespace, so deeply nested code
 // stays visually readable. No new runtime dependency (the issue explicitly
 // flags `@replit/codemirror-indentation-markers` and asks that it be
@@ -1167,7 +1168,7 @@ const suspiciousCharsExtension: Extension = highlightSpecialChars({
  * column 4 (one level), not column 7, because the tab only needed to
  * advance one column to reach the next stop.
  *
- * Design decision (first version, see ROADMAP.md / issue #74): blank
+ * Design decision (first version, see issue #74): blank
  * lines (empty or all-whitespace) always return 0, never inheriting the
  * indent level of surrounding lines the way some editors extend a guide
  * "through" a blank line in a block. That context-aware extension is left
@@ -1252,8 +1253,8 @@ const indentGuidePlugin = ViewPlugin.fromClass(
  *  `preferences.ts`). */
 const indentGuidesExtension: Extension = indentGuidePlugin;
 
-// ---- Indentation detection & CM6 indentUnit/tabSize wiring (ROADMAP.md
-// v0.4 Track C): per-buffer detected indentation style (tabs/spaces+width/
+// ---- Indentation detection & CM6 indentUnit/tabSize wiring: per-buffer
+// detected indentation style (tabs/spaces+width/
 // mixed/none — see indentdetect.ts for the heuristic itself), applied to
 // CM6's own `indentUnit` (@codemirror/language — the string Tab-press/
 // auto-indent inserts) and `EditorState.tabSize` (how wide an existing tab
@@ -1365,7 +1366,7 @@ const readOnlyExtension: Extension = [
   EditorView.editable.of(false),
 ];
 
-// ---- Bookmark gutter (ROADMAP.md Track B). Bookmarks are tracked as plain
+// ---- Bookmark gutter. Bookmarks are tracked as plain
 // buffer-relative line numbers (see `EditorHandle.setBookmarks` and
 // src/bookmarks.ts), not CM6 positions: the marker set is replaced wholesale
 // by `setBookmarkLines` (tab switches, goto jumps, toggling) rather than
@@ -1472,8 +1473,8 @@ export function lineSpanForSelectionInDoc(
 /**
  * Character offsets marking the `[from, to)` span `EditorHandle.joinLines`
  * should act on, given the live document and the current selection's
- * `from`/`to` — or `null` when there is nothing to join (ROADMAP.md v0.6
- * C2). Unlike `lineSpanForSelectionInDoc` above (which throws on an empty
+ * `from`/`to` — or `null` when there is nothing to join. Unlike
+ * `lineSpanForSelectionInDoc` above (which throws on an empty
  * selection, since `transformLines` gives a cursor its own whole-document
  * meaning instead), this function handles an empty selection directly:
  * Join Lines' no-selection default is "the current line plus the next
@@ -1576,8 +1577,8 @@ export function createEditor(
     EditorView.cspNonce.of(nonce),
     // `basicSetup` bundles CM6's fold gutter and fold keymap out of the box
     // (see node_modules/codemirror/dist/index.js: `foldGutter()` and
-    // `...foldKeymap` are already in its array) — ROADMAP.md's "code
-    // folding" item is therefore mostly free, and this file must NOT call
+    // `...foldKeymap` are already in its array) — code
+    // folding is therefore mostly free, and this file must NOT call
     // `foldGutter()` or add `foldKeymap` again anywhere else: `gutter()`
     // extensions aren't deduplicated by class name, so a second
     // `foldGutter()` call would render a second, empty fold-gutter column
@@ -1642,7 +1643,7 @@ export function createEditor(
 
   /**
    * Shared plumbing behind `replaceInSelection`/`replaceAllInSelection`
-   * below (ROADMAP.md v0.7 Track C [danger]): read the live search query
+   * below [danger]: read the live search query
    * and selection, hand plain data to `core` (replacescope.ts's pure
    * `replaceInSelection`/`replaceAllInSelection`), and dispatch its result.
    *
@@ -1664,8 +1665,8 @@ export function createEditor(
    * with the original selection's `mainIndex` preserved, so whichever
    * range was "main" before stays "main" after.
    *
-   * Unlike the dispatch decision above, the *returned* counts (ROADMAP.md
-   * v0.9 C2) are reported regardless of whether anything was actually
+   * Unlike the dispatch decision above, the *returned* counts are reported
+   * regardless of whether anything was actually
    * dispatched: a query whose only matches were all skipped as non-`precise`
    * legitimately has `replaced: 0, skippedNonPrecise: N > 0`, and that is
    * exactly the case worth telling the user about (see main.ts's caller) —

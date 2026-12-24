@@ -86,7 +86,7 @@ describe("showMenu", () => {
     expect(header.hasAttribute("disabled")).toBe(false);
   });
 
-  // Tab context menu (ROADMAP.md Track C) is the first real caller of a
+  // Tab context menu is the first real caller of a
   // disabled *item* (as opposed to a header) — Copy Path / Reveal in
   // Finder(Explorer) are disabled for untitled tabs. This locks down the
   // contract main.ts's showTabContextMenu relies on: a disabled item's
@@ -119,7 +119,7 @@ describe("showMenu", () => {
 });
 
 // Positioning (main.ts's status-bar pickers anchor near the bottom of the
-// window; the tab-strip context menu — ROADMAP.md Track C — anchors near
+// window; the tab-strip context menu anchors near
 // the top). jsdom's getBoundingClientRect() is all-zero by default, so
 // each case here stubs the anchor's own rect explicitly (same technique as
 // tabs.test.ts's stubRect) rather than relying on real layout.
@@ -162,7 +162,7 @@ describe("showMenu positioning", () => {
   });
 });
 
-// showFilterableMenu (ROADMAP.md v0.7 Track C encoding-picker alias
+// showFilterableMenu (encoding-picker alias
 // search): the filterable sibling of showMenu — same shared
 // buildItemElement/positionElement/registerOpenMenu, plus a text input
 // that re-invokes the caller's own getItems(query) on every keystroke. The

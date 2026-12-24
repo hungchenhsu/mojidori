@@ -39,8 +39,8 @@
 /// Which of the three terminator styles a [`scan_line_breaks`] callback
 /// invocation just found. Exposed so a caller that cares about the
 /// *distribution*, not just where each line boundary falls — e.g. the
-/// Document Info dialog's line-ending counts (ROADMAP.md v0.6 E1,
-/// `docinfo.rs`) — can tally per style without a second,
+/// Document Info dialog's line-ending counts (`docinfo.rs`) — can tally per
+/// style without a second,
 /// independently-drifting byte-level scanner; every pre-existing caller
 /// (`lineindex.rs`, `replaceinfiles.rs`, `split_str_lines` below) simply
 /// ignores this parameter.
@@ -266,7 +266,7 @@ pub(crate) fn is_utf16_label(encoding: &str) -> bool {
 /// command that walks file bytes directly through [`scan_line_breaks`]
 /// without decoding first, so the UTF-16 boundary is checked in exactly one
 /// place: `lineindex.rs`'s `build_line_index` and `docinfo.rs`'s
-/// `line_ending_distribution` (ROADMAP.md v0.6 E1) both call this rather
+/// `line_ending_distribution` both call this rather
 /// than each carrying their own copy of the same check. `context` names the
 /// caller for the error message, e.g. `"Line index"`.
 pub(crate) fn reject_utf16(encoding: &str, context: &str) -> Result<(), String> {
@@ -392,8 +392,8 @@ mod tests {
         assert_eq!(breaks(b"a\r"), Vec::<u64>::new());
     }
 
-    /// The distribution consumer (`docinfo.rs`'s `line_ending_distribution`,
-    /// ROADMAP.md v0.6 E1) relies on `kind` tagging each callback
+    /// The distribution consumer (`docinfo.rs`'s `line_ending_distribution`)
+    /// relies on `kind` tagging each callback
     /// invocation correctly, not just the offsets `breaks()` above already
     /// locks -- this pins that classification directly, including both
     /// pending_cr resolutions (split CRLF vs. a lone CR that turned out to

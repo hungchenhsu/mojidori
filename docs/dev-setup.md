@@ -45,8 +45,8 @@ cd src-tauri && cargo test                                   # Rust tests
 cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings
 ```
 
-All five checks above must pass before a PR — see the Definition of Done
-in [CLAUDE.md](../CLAUDE.md) / [CONTRIBUTING.md](../CONTRIBUTING.md).
+The build, the tests, and the lints must pass, locally or on CI, before a PR
+is merged; see the Definition of Done in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 - Browser UI harness for visual/UX review without the Rust core: with
   `npm run dev` running, open
@@ -80,16 +80,8 @@ easy to spot in a diff and back out.
 
 ## Windows notes
 
-- **Line endings:** configure git before cloning so the working tree keeps
-  LF (this project's core feature is line-ending/encoding handling; CRLF
-  conversion in fixtures causes phantom test differences):
-
-  ```sh
-  git config --global core.autocrlf false
-  ```
-
-  (Tracked: [#48](https://github.com/hungchenhsu/mojidori/issues/48) will pin
-  this repo-side with `.gitattributes`.)
+- **Line endings:** `.gitattributes` keeps the working tree on LF, whatever
+  `core.autocrlf` says. Nothing to configure.
 - **Shell:** examples in this repo assume a POSIX-ish shell; on Windows,
   PowerShell works for all `npm`/`cargo` commands as written except the
   `cd src-tauri && …` chains — run the `cd` separately.
@@ -120,5 +112,4 @@ easy to spot in a diff and back out.
 | `cargo build` fails with `dist/ not found` / `generate_context` error | Run `npm run build` once first |
 | `link.exe not found` (Windows) | Install the VS Build Tools C++ workload, then restart the shell |
 | Blank window on `tauri dev` (Windows) | Install/repair the WebView2 Evergreen runtime |
-| Rust tests fail only on Windows with line-ending diffs | Check `core.autocrlf` (see Windows notes) |
 | `cargo` hangs while fetching the crates.io sparse index (seen on one macOS machine, 2026-09) | `export CARGO_HTTP_MULTIPLEXING=false` in that shell, then retry |

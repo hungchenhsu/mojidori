@@ -6,7 +6,7 @@
 // only ever passed in here as `collect`.
 //
 // Same race recentOps closes for recent.json (opqueue.ts's header, issue
-// #252), here for session.json (ROADMAP.md v0.7 Track R, following PR
+// #252), here for session.json (following PR
 // #270's pattern): saveSession's IPC calls can resolve out of order, so a
 // write from an earlier mutation finishing after a later one's write would
 // overwrite session.json with a stale snapshot. Two things close it:

@@ -237,7 +237,7 @@ export function showMenu(anchor: HTMLElement, items: MenuItem[]): void {
 }
 
 /**
- * Filterable variant of showMenu (ROADMAP.md v0.7 Track C encoding-picker
+ * Filterable variant of showMenu (encoding-picker
  * alias search): a text input above the item list, live-recomputing the
  * list on every keystroke via `getItems(query)` — the caller owns all
  * matching logic (e.g. encodings.ts's filterEncodingChoices/

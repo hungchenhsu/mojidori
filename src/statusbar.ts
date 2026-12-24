@@ -10,11 +10,11 @@ interface StatusInfo {
   lineEnding: string;
   malformed: boolean;
   truncated: boolean;
-  /** User-toggled per-tab read-only lock (ROADMAP.md v0.4 Track C),
+  /** User-toggled per-tab read-only lock,
    *  independent of `truncated` — see tabs.ts's `isEffectivelyReadOnly`. */
   userReadOnly: boolean;
   totalSize: number;
-  /** ROADMAP.md v0.7 Track V "external delete/rename visibility" — see
+  /** "external delete/rename visibility" — see
    *  tabs.ts's Doc.missingOnDisk doc comment. Optional, like Doc's own
    *  field: absent is exactly as falsy as `false` here. */
   missingOnDisk?: boolean;
@@ -91,8 +91,8 @@ export function formatCodePoint(char: string): string {
 
 let lastChar: string | null = null;
 
-/** Update (or hide) the character-inspector status-bar segment (ROADMAP.md
- *  v0.4 Track A). Pass `null` to hide it — no active document, an empty
+/** Update (or hide) the character-inspector status-bar segment. Pass `null`
+ *  to hide it — no active document, an empty
  *  document, or the cursor at a line start (see editor.ts's
  *  `characterBeforeCursor` for the exact semantics main.ts's
  *  `onCursorMoved` computes this from). Works the same in a large-file
@@ -120,8 +120,8 @@ export function currentInspectedChar(): string | null {
 
 let lastTextStats: DocumentTextStats | null = null;
 
-/** Update (or hide) the word/char/line count segment (ROADMAP.md v0.4
- *  Track C). Pass `null` to hide it entirely — no active document, or a
+/** Update (or hide) the word/char/line count segment. Pass `null` to hide it
+ *  entirely — no active document, or a
  *  large-file (truncated) window, where stats over just the loaded window
  *  would misrepresent the whole file (see main.ts's call sites). */
 export function updateTextStats(result: DocumentTextStats | null): void {
@@ -145,8 +145,8 @@ export function refreshTextStats(): void {
 
 let lastSuspiciousCount: number | null = null;
 
-/** Update (or hide) the suspicious/invisible character audit count segment
- *  (ROADMAP.md v0.4 Track A). Pass `null` to hide it — no active document,
+/** Update (or hide) the suspicious/invisible character audit count segment.
+ *  Pass `null` to hide it — no active document,
  *  a large-file (truncated) window (same "would misrepresent the whole
  *  file" reasoning `updateTextStats` uses above, see main.ts
  *  `computeAndShowSuspiciousChars`), or a count of exactly 0 (nothing
@@ -168,8 +168,8 @@ export function refreshSuspiciousChars(): void {
 
 let lastNonNfc: boolean | null = null;
 
-/** Update (or hide) the "non-NFC" status-bar marker (ROADMAP.md v0.4 Track A
- *  Unicode normalization [danger]). Pass `null` to hide it — no active
+/** Update (or hide) the "non-NFC" status-bar marker (Unicode
+ *  normalization [danger]). Pass `null` to hide it — no active
  *  document, or a large-file (truncated) window, same "would misrepresent
  *  the whole file" reasoning as `updateSuspiciousChars` above (see main.ts's
  *  `computeAndShowNormalizationStatus`). `false` (the common case — already
@@ -192,8 +192,8 @@ export function refreshNormalizationStatus(): void {
 
 let lastIndentInfo: IndentInfo | null = null;
 
-/** Update (or hide) the detected-indentation segment (ROADMAP.md v0.4
- *  Track C — "Spaces: 4" / "Tabs" / "Mixed"). Pass `null` to hide it — no
+/** Update (or hide) the detected-indentation segment ("Spaces: 4" / "Tabs" /
+ *  "Mixed"). Pass `null` to hide it — no
  *  active document. Unlike `updateTextStats`/`updateSuspiciousChars`, this
  *  is NOT hidden for a large-file (truncated) window: indentation style is
  *  a "whatever's currently loaded" question, not a whole-file total a
@@ -230,8 +230,8 @@ export function setIndexing(active: boolean): void {
   if (active) indexingEl.textContent = t("statusbar.buildingIndex");
 }
 
-/** Show/hide the "preparing update…" status-bar hint (ROADMAP.md D2 —
- *  main.ts's freezeForUpdate/unfreezeForUpdate, called from
+/** Show/hide the "preparing update…" status-bar hint (main.ts's
+ *  freezeForUpdate/unfreezeForUpdate, called from
  *  src/updater.ts's promptAndInstall around the hot-exit flush that must
  *  not race a keystroke — see UpdaterDeps.freezeForUpdate's doc comment
  *  there). Same shape as setIndexing above. */

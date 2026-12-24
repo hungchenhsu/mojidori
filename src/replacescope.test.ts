@@ -1,5 +1,5 @@
-// Core coverage for src/replacescope.ts (ROADMAP.md v0.7 Track C
-// "find/replace in selection" [danger]). Two kinds of test here:
+// Core coverage for src/replacescope.ts ("find/replace in selection"
+// [danger]). Two kinds of test here:
 //
 // 1. Direct unit tests of the scoped-specific semantics (empty selection,
 //    multiple ranges, crossing a range boundary, offset bookkeeping) — CM6
@@ -1844,7 +1844,7 @@ describe("issue #292 differential property sweep: plain-string matching is @code
     expect(casesChecked).toBe(600);
   });
 
-  // ROADMAP.md v0.9 C2 (issue #292's optional follow-up): the same
+  // Issue #292's optional follow-up: the same
   // differential-sweep discipline as (A)/(A') above, applied to
   // `ReplaceScopeResult.skippedNonPrecise` instead of `edits` — ground truth
   // is the real `SearchCursor`'s own imprecise-match count, not a
@@ -2349,7 +2349,7 @@ describe("issue #292: scoping, replacement text, and termination for the NFKD sc
 });
 
 // ---------------------------------------------------------------------------
-// ROADMAP.md v0.9 C2 (issue #292's optional follow-up): skippedNonPrecise
+// Issue #292's optional follow-up: skippedNonPrecise
 // counting and the result message it feeds. The property sweeps (C)/(C')/(D)
 // above already pin the counting logic differentially against the real
 // SearchCursor; these are the hand-written fixtures the hard-constraint
@@ -2357,7 +2357,7 @@ describe("issue #292: scoping, replacement text, and termination for the NFKD sc
 // zero-skip, regexp-mode-always-0, and a range boundary that changes the
 // count), plus coverage of the pure message builder.
 // ---------------------------------------------------------------------------
-describe("ROADMAP.md v0.9 C2: skippedNonPrecise counting", () => {
+describe("skippedNonPrecise counting", () => {
   it("a half-ligature query (query covers only part of the ligature's NFKD expansion) is counted as one skipped match, in both replaceAllInSelection and replaceInSelection", () => {
     const docText = LIGATURE_FI + "sh"; // NFKD-expands to "fi"; query "f" only covers half
     const query: ReplaceScopeQuery = { search: "f", replace: "X", regexp: false, caseSensitive: true };
@@ -2486,7 +2486,7 @@ describe("ROADMAP.md v0.9 C2: skippedNonPrecise counting", () => {
   });
 });
 
-describe("ROADMAP.md v0.9 C2: buildReplaceScopeResultMessage", () => {
+describe("buildReplaceScopeResultMessage", () => {
   it("delegates to the i18n dictionary with the replaced and skipped counts, in order", () => {
     expect(buildReplaceScopeResultMessage(3, 2)).toBe(t("dialog.replaceScopeResultMessage", 3, 2));
     expect(buildReplaceScopeResultMessage(0, 1)).toBe(t("dialog.replaceScopeResultMessage", 0, 1));
@@ -2513,7 +2513,7 @@ describe("ROADMAP.md v0.9 C2: buildReplaceScopeResultMessage", () => {
 // where the skipped count actually explains something), while all-mode
 // (a one-shot bulk operation with no later invocation on the same selection)
 // keeps reporting immediately.
-describe("ROADMAP.md v0.9 C2: shouldShowReplaceScopeResult (Codex review, PR #340)", () => {
+describe("shouldShowReplaceScopeResult (Codex review, PR #340)", () => {
   it("never shows when skippedNonPrecise is 0, regardless of mode or replaced count", () => {
     expect(shouldShowReplaceScopeResult("single", 0, 0)).toBe(false);
     expect(shouldShowReplaceScopeResult("single", 5, 0)).toBe(false);

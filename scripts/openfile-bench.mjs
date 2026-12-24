@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // scripts/openfile-bench.mjs
 //
-// File-open latency benchmark for the built Mojidori binary (ROADMAP v0.4
-// Track B: "File-open latency budget script"). Companion to
+// File-open latency benchmark for the built Mojidori binary ("File-open
+// latency budget script"). Companion to
 // scripts/startup-bench.mjs, isolating "trigger open -> content rendered"
 // from full cold-start latency (WebView init, preferences, session
 // restore), so a change to the open path itself can be measured without
