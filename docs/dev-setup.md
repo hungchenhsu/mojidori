@@ -98,8 +98,7 @@ easy to spot in a diff and back out.
   Chromium — WebKit has known quirks (e.g. `::selection` handling).
 - Local startup benchmark: `node scripts/startup-bench.mjs` (requires an
   unlocked desktop session — WKWebView does not execute frontend JS while
-  the screen is locked, and the same silence occurs on CI runners, which
-  is why there is no startup-bench CI job; see the script header).
+  the screen is locked; see the script header, also for why it is not in CI).
 - Local open-file benchmark: `node scripts/openfile-bench.mjs` (same
   unlocked-desktop requirement and no-CI reason as the startup benchmark
   above; generates its own synthetic 1 MiB / 50 MiB fixtures and cleans

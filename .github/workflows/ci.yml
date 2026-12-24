@@ -95,9 +95,8 @@ jobs:
 
   # Note: a startup-bench job (release build + scripts/startup-bench.mjs
   # with a hard threshold) was attempted here and removed on 2026-07-10.
-  # On GitHub's macOS runners the app's WKWebView never begins loading
-  # the page — native setup completes in ~1.7s, then silence; the
-  # on_page_load Started event never fires — so the startup probe cannot
-  # complete. An Aqua session is present and ad-hoc codesigning did not
-  # help; root cause undetermined. Run the benchmark locally instead
-  # (see scripts/startup-bench.mjs).
+  # On GitHub's macOS runners the app's WKWebView did not begin loading the
+  # page then, so the startup probe could not complete. On 2026-12-24 the
+  # packaged app did load there; the benchmark has not been retried, and its
+  # times would vary with the runner. Run it locally (see
+  # scripts/startup-bench.mjs).

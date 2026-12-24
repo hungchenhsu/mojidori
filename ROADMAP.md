@@ -20,8 +20,7 @@ defects are fixed as they are found instead of being collected as issues.
 
 ## Next: v0.10.0-alpha.1
 
-- [ ] Hands-on checks (next section): what the automated run of the packaged
-  app on 2026-12-23 could not cover.
+- [ ] Hands-on checks (next section): two are left, both for the user.
 - [ ] Bump the version, close the changelog, tag, and check the draft
   release, following the `release-cycle` skill.
 - [ ] With the draft's Windows installer: installing over an open app keeps
@@ -34,33 +33,37 @@ defects are fixed as they are found instead of being collected as issues.
 
 ### Hands-on checks
 
-Already seen working on 2026-12-23 in packaged debug builds:
+The packaged app was driven with real key presses, clicks, and accessibility
+actions on 2026-12-23 and 2026-12-24, mostly on GitHub's macOS and Windows
+runners. What went wrong is fixed and in the changelog.
 
-- macOS: starting in all four themes, following a rename, the message about
-  damaged settings, and quitting from outside the app, also with a question
-  open.
-- Windows, with real key presses on a GitHub runner: the menu shortcuts,
-  closing right after typing and restoring, following a rename and saving
-  after it, search matches in all four themes, and the questions about
-  read-only files, mixed line endings, and damaged settings.
+Left, because it needs a person at a Mac:
 
 - [ ] Log out of macOS with unsaved text; after logging in, it is there.
-- [ ] Make the settings folder read-only, type, and quit: one question
-  appears, and Cancel keeps the app open.
-- [ ] Save a file with undecodable bytes, one changed by another program
-  (also right after a relaunch), and a hard link: the questions are clear.
-- [ ] macOS: Finder tags survive a save.
-- [ ] macOS: the menu shortcuts and searching (nothing typed there yet).
-- [ ] Quit with the window minimized or hidden, and with an open or save
-  dialog showing.
-- [ ] VoiceOver or Narrator reads dialogs, tabs, and menus sensibly.
-- [ ] Trim on save behaves as described in
-  [docs/features.md](docs/features.md), and Replace in Selection changes only
-  the selected text.
-- [ ] macOS: a second launch (`open -n`, or opening a file) focuses the
-  running window, also with two user accounts.
-- [ ] Window size and position are restored, files open from Finder and
-  Explorer, and Reveal in Finder / Explorer shows the file.
+- [ ] Listen to VoiceOver read the dialogs, tabs, and menus. The names, roles,
+  and focus of most dialogs, the tabs, and the pop-up menus were recorded on
+  both systems and look right, as do the menu bar's on macOS. How it sounds was
+  not checked.
+
+Done:
+
+- [x] With the settings folder read-only, typing and quitting asks one
+  question, and Cancel keeps the app open.
+- [x] The questions when saving a file with undecodable bytes, one changed by
+  another program (also right after a relaunch), and a hard link.
+- [x] macOS: Finder tags survive a save.
+- [x] macOS: the menu shortcuts and searching. Word Wrap moved to
+  Cmd+Option+Z, because Option+Z types a character.
+- [x] Quitting with the window minimized or hidden (hidden only on macOS), and
+  with an open or save dialog showing. A quit from outside the app can be
+  ignored while such a dialog is open; the text is kept.
+- [x] Trim on save, and Replace in Selection.
+- [x] A second launch, or opening a file, brings the running window forward,
+  also when it is minimized or, on macOS, hidden. Two macOS accounts each run
+  their own.
+- [x] Window size and position are restored, files open from Finder and, on
+  Windows, through their file type, and Reveal in Finder / Explorer shows the
+  file.
 
 ## Next feature cycles
 
