@@ -246,6 +246,7 @@ export interface Messages {
   "preferences.extHeading": string;
   "preferences.extHint": string;
   "preferences.extPlaceholder": string;
+  "preferences.extLabel": string;
   "preferences.extRemoveTitle": string;
   "preferences.extAdd": string;
   "preferences.cancel": string;
@@ -784,6 +785,7 @@ const en: Messages = {
     "Files with these extensions open with the given encoding; a BOM, " +
     "valid UTF-8 text, or a byte mismatch still wins.",
   "preferences.extPlaceholder": "txt",
+  "preferences.extLabel": "File extension",
   "preferences.extRemoveTitle": "Remove",
   "preferences.extAdd": "Add",
   "preferences.cancel": "Cancel",
@@ -1255,6 +1257,7 @@ const zhTW: Messages = {
     "符合這些副檔名的檔案會以指定編碼開啟；BOM、有效的 UTF-8 文字，" +
     "或位元組不符時仍會優先採用。",
   "preferences.extPlaceholder": "txt",
+  "preferences.extLabel": "副檔名",
   "preferences.extRemoveTitle": "移除",
   "preferences.extAdd": "新增",
   "preferences.cancel": "取消",
@@ -1691,6 +1694,7 @@ const ja: Messages = {
     "これらの拡張子のファイルは指定したエンコーディングで開かれます。ただし BOM、" +
     "有効な UTF-8 テキスト、またはバイト不一致が検出された場合はそちらが優先されます。",
   "preferences.extPlaceholder": "txt",
+  "preferences.extLabel": "拡張子",
   "preferences.extRemoveTitle": "削除",
   "preferences.extAdd": "追加",
   "preferences.cancel": "キャンセル",
@@ -2154,6 +2158,7 @@ const zhCN: Messages = {
     "符合这些扩展名的文件会以指定编码打开；若检测到 BOM、有效的 UTF-8 文本，" +
     "或字节不匹配，仍会优先采用。",
   "preferences.extPlaceholder": "txt",
+  "preferences.extLabel": "扩展名",
   "preferences.extRemoveTitle": "移除",
   "preferences.extAdd": "添加",
   "preferences.cancel": "取消",

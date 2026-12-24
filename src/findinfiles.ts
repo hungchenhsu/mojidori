@@ -107,6 +107,7 @@ export function showFindInFiles(
   const input = document.createElement("input");
   input.type = "text";
   input.placeholder = t("findInFiles.searchPlaceholder");
+  input.setAttribute("aria-label", input.placeholder);
 
   const caseLabel = document.createElement("label");
   caseLabel.className = "fif-case";
@@ -150,6 +151,7 @@ export function showFindInFiles(
   replaceInput.type = "text";
   replaceInput.className = "fif-replace-input";
   replaceInput.placeholder = t("streamReplace.replacePlaceholder");
+  replaceInput.setAttribute("aria-label", replaceInput.placeholder);
   const replaceButton = document.createElement("button");
   replaceButton.className = "fif-replace-button";
   replaceButton.textContent = t("findInFiles.replaceButton");

@@ -338,6 +338,20 @@ describe("showPreferencesDialog layout and theme picker", () => {
     ).toEqual(["Appearance", "Editor", "Files"]);
   });
 
+  it("names the fields of an extension row", async () => {
+    loadPreferences.mockResolvedValue(
+      defaultPreferences({ extensionEncodings: [["txt", "Big5"]] }),
+    );
+    await initPreferences(fakeEditor);
+    showPreferencesDialog();
+    const row = document.querySelector(".prefs-ext-row")!;
+    expect([...row.children].map((el) => el.getAttribute("aria-label"))).toEqual([
+      "File extension",
+      "Encoding",
+      "Remove",
+    ]);
+  });
+
   it("offers one radio per theme with the stored theme checked and focused", async () => {
     loadPreferences.mockResolvedValue(defaultPreferences({ theme: "paper" }));
     await initPreferences(fakeEditor);
