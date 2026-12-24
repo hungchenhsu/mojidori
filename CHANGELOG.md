@@ -79,6 +79,8 @@ Semantic Versioning compatibility guarantees.
 - Starting the app again, or opening a file with it, brings back a window that
   is minimized or, on macOS, hidden.
 - Windows: the window no longer gets a little shorter every time the app starts.
+- macOS: Finder offers the app for YAML, TOML, INI, .cfg, and .conf files too.
+  They were meant to be included, but macOS ignored them.
 - Questions no longer have an English "Cancel" button in the other languages.
 - Choosing Reload when a save finds a newer version of the file reloads it,
   instead of asking about the unsaved changes a second time.

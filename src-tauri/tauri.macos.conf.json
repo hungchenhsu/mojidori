@@ -1,0 +1,36 @@
+{
+  "bundle": {
+    "fileAssociations": [
+      {
+        "ext": ["txt"],
+        "name": "Text Document",
+        "role": "Editor"
+      },
+      {
+        "ext": ["text", "log", "ini", "cfg", "conf"],
+        "name": "Text Document",
+        "role": "Editor"
+      },
+      {
+        "ext": ["md", "markdown"],
+        "name": "Markdown Document",
+        "role": "Editor"
+      },
+      {
+        "ext": ["csv", "tsv"],
+        "name": "Delimited Text",
+        "role": "Editor"
+      },
+      {
+        "ext": ["json", "xml"],
+        "name": "Structured Text",
+        "role": "Editor"
+      },
+      {
+        "ext": ["yaml", "yml", "toml"],
+        "name": "Structured Text",
+        "role": "Editor"
+      }
+    ]
+  }
+}
