@@ -27,8 +27,8 @@ pub struct SessionFile {
     pub with_bom: bool,
     #[serde(default)]
     pub line_ending: String,
-    /// User-toggled per-tab read-only lock (ROADMAP.md v0.4 Track C;
-    /// src/tabs.ts `Doc.userReadOnly`), independent of the large-file
+    /// User-toggled per-tab read-only lock (src/tabs.ts `Doc.userReadOnly`),
+    /// independent of the large-file
     /// truncated preview's own (unlifted, unpersisted) read-only state.
     /// Defaults to false for sessions written before this field existed.
     #[serde(default)]
@@ -138,7 +138,7 @@ mod tests {
         assert!(session.files[0].fingerprint.is_none());
     }
 
-    // ROADMAP.md v0.4 Track C: a session written by a version that already
+    // A session written by a version that already
     // knew about userReadOnly must still say so explicitly (JSON key order
     // does not affect serde field lookup), and a locked tab's key must
     // round-trip as camelCase to match src/ipc.ts's SessionFile.userReadOnly
@@ -170,7 +170,7 @@ mod tests {
         assert!(!session.files[0].user_read_only);
     }
 
-    // --- Forward-compat fixtures (ROADMAP.md v0.6 V1) ----------------------
+    // --- Forward-compat fixtures ----------------------
     //
     // SessionFile relies on #[serde(default)] to let session.json files
     // written by earlier Mojidori versions load under today's struct. That
@@ -324,7 +324,7 @@ mod tests {
         assert!(f.user_read_only);
     }
 
-    // --- Per-module corruption regression (ROADMAP.md v0.7 Track V) --------
+    // --- Per-module corruption regression --------
     //
     // store.rs's own `corrupt_json_reads_as_none` proves the generic
     // `read_json_from_path::<T>` contract with a throwaway `Sample` struct;

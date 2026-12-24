@@ -1,6 +1,6 @@
 //! Character inspector: for a single Unicode character, the exact byte
 //! sequence it encodes to under a given encoding — backs the status-bar
-//! codepoint segment's popup (ROADMAP.md v0.4 Track A). Bytes cross IPC
+//! codepoint segment's popup. Bytes cross IPC
 //! only as a hex string (plain text), the same "bytes formatted as text on
 //! the Rust side" precedent `hexdump.rs` established for the
 //! ARCHITECTURE.md raw-bytes-never-cross-IPC constraint.

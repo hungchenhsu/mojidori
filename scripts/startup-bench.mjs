@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // scripts/startup-bench.mjs
 //
-// Cold-start latency benchmark for the built Mojidori binary (ROADMAP v0.2:
-// "Startup-time budget test"). Pillar 2 of the project ("open a text file
+// Cold-start latency benchmark for the built Mojidori binary ("Startup-time
+// budget test"). Pillar 2 of the project ("open a text file
 // faster than an IDE") needs a regression guard, not just a vibe.
 //
 // Usage:

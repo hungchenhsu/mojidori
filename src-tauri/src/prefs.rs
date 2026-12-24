@@ -27,7 +27,7 @@ pub struct Preferences {
     /// `show_invisibles`'s `false` — see `Default` impl below for why.
     pub indent_guides: bool,
     /// Inline highlighting of the curated invisible/ambiguous character
-    /// audit (View menu; ROADMAP.md v0.4 Track A). Default `true` like
+    /// audit (View menu). Default `true` like
     /// `indent_guides`, but for a different reason — see `Default` impl
     /// below. Only gates the CM6 inline highlight; the status-bar
     /// suspicious-character count is independent of this preference (see
@@ -36,7 +36,7 @@ pub struct Preferences {
     /// Fallback indent width (spaces-per-level / tab display width) used
     /// when per-buffer indentation detection can't confidently infer one —
     /// no indentation in the file, or an inconsistent tabs+spaces mix
-    /// (ROADMAP.md v0.4 Track C; see `src/indentdetect.ts`
+    /// (see `src/indentdetect.ts`
     /// `detectIndentation` and `src/editor.ts`
     /// `EditorHandle.setIndentation`). Also the tab *display* width for a
     /// tabs-indented file: unlike a spaces file's step, a tab's own visual
@@ -54,7 +54,7 @@ pub struct Preferences {
     /// `encoding::detect_with_extension`.
     pub extension_encodings: Vec<(String, String)>,
     /// Opt-in: strip trailing spaces/tabs from every line as part of the
-    /// normal save flow (ROADMAP.md v0.7 Track C, "trim trailing whitespace
+    /// normal save flow ("trim trailing whitespace
     /// on save"). Default `false`, like `show_invisibles` — unlike
     /// `indent_guides`/`suspicious_chars`, this rewrites file content, not
     /// just a display setting. Read only by the frontend (`src/main.ts`'s
@@ -290,7 +290,7 @@ mod tests {
         assert!(prefs.show_invisibles);
     }
 
-    /// `indent_guides` was added after `language` (v0.3 Track C); an old
+    /// `indent_guides` was added after `language` (v0.3); an old
     /// `preferences.json` written before it existed has no such key.
     /// Unlike the other "old JSON" compatibility tests above, this one
     /// pins a default of `true` (indent guides are on by default), not
@@ -316,7 +316,7 @@ mod tests {
         assert!(prefs.show_invisibles);
     }
 
-    /// `suspicious_chars` was added after `indent_guides` (v0.4 Track A); an
+    /// `suspicious_chars` was added after `indent_guides` (v0.4); an
     /// old `preferences.json` written before it existed has no such key.
     /// Like `indent_guides` above (and unlike `show_invisibles`), this
     /// defaults to `true` — `serde(default)` falls back to the whole
@@ -343,7 +343,7 @@ mod tests {
         assert!(!prefs.indent_guides);
     }
 
-    /// `indent_width` was added after `suspicious_chars` (v0.4 Track C
+    /// `indent_width` was added after `suspicious_chars` (v0.4
     /// indentation tools); an old `preferences.json` written before it
     /// existed has no such key. Like `indent_guides`/`suspicious_chars`
     /// above, this defaults to a specific value (4), not just "some
@@ -374,7 +374,7 @@ mod tests {
     }
 
     /// `trim_trailing_whitespace_on_save` was added after `extension_encodings`
-    /// (ROADMAP.md v0.7 Track C, "trim trailing whitespace on save"); an old
+    /// ("trim trailing whitespace on save"); an old
     /// `preferences.json` written before it existed has no such key. Like
     /// `show_invisibles`, this defaults to `false` (opt-in — it rewrites
     /// file content, not just a display setting) — `serde(default)` falls
@@ -433,7 +433,7 @@ mod tests {
     /// `language` accepts "en", "zh-TW", "ja", and "zh-CN" and round-trips
     /// through JSON — pins the values the frontend's language select and
     /// menu.rs's `resolve_lang` agree on (see src/i18n.ts `Locale`). "ja"
-    /// and "zh-CN" were added in v0.3 Track D.
+    /// and "zh-CN" were added in v0.3.
     #[test]
     fn language_values_round_trip_through_json() {
         for language in ["system", "en", "zh-TW", "ja", "zh-CN"] {
@@ -568,7 +568,7 @@ mod tests {
         assert_eq!(extension_encoding_for(&[], Path::new("/tmp/a.txt")), None);
     }
 
-    // --- Per-module corruption regression (ROADMAP.md v0.7 Track V) --------
+    // --- Per-module corruption regression --------
     //
     // Same rationale as session.rs's block of the same name: `current`
     // takes an `AppHandle<R>` this crate cannot mock (no `tauri::test`

@@ -1,10 +1,10 @@
-// Command Palette (Mod+Shift+P; ROADMAP.md v0.6 C1): a fuzzy-searchable
+// Command Palette (Mod+Shift+P): a fuzzy-searchable
 // overlay over every dispatchable native-menu command, wrapping menu.rs's
 // LABELS ids for discoverability -- no new capability. v1 lists every
 // command with no per-command enabled/disabled filtering: menu.rs's own
 // per-item enabled state (e.g. the truncated-tab-only Read-Only lock, or
 // the empty-stack-gated Reopen Closed Tab) is not mirrored here, a
-// documented trade-off (ROADMAP.md v0.6 C1's own acceptance criteria).
+// documented trade-off.
 // Selecting a command in an invalid state (no active doc / truncated /
 // read-only) is still safe by construction: main.ts's `dispatchMenuCommand`
 // is the exact same function the native menu's `mojidori://menu` listener
@@ -40,7 +40,7 @@ const CONSECUTIVE_RUN_WEIGHT = 1000;
  * Matching is greedy-leftmost -- each query character claims the earliest
  * position in `text` it can, scanning strictly after the previous
  * character's claim. This is a deliberate simplification (a "hand-rolled
- * subsequence fuzzy match", ROADMAP.md v0.6 C1) over an optimal subsequence
+ * subsequence fuzzy match") over an optimal subsequence
  * scorer, which would need dynamic programming to consider every possible
  * alignment; greedy-leftmost is simple, fast, and good enough for command
  * labels a few dozen characters long. It is not always optimal -- see

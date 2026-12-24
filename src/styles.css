@@ -21,7 +21,7 @@
   --border: #dcdbda;
   --border-strong: #c7c5c3;
   /* Indent-guide vertical lines (src/editor-theme.ts `.cm-indent-guide`,
-     ROADMAP.md Track C / issue #74). Deliberately just an alias for
+     issue #74). Deliberately just an alias for
      --border-strong rather than its own hex value: that's already this
      app's "visible but structural, not content" visual weight, and — like
      --syn-keyword/--syn-comment below — a var() reference defined once
@@ -452,7 +452,7 @@ select:focus-visible {
   color: var(--fg-faint);
 }
 
-/* showFilterableMenu (ROADMAP.md v0.7 Track C): same anchored-dropdown
+/* showFilterableMenu: same anchored-dropdown
    positioning as .popup-menu, but the filter <input> sits outside the
    scrolling area (its own flex child, not scrolled with the list) so it
    stays visible while a long, filtered-down list scrolls beneath it —
@@ -572,7 +572,7 @@ select:focus-visible {
   text-align: center;
 }
 
-/* Command Palette (Mod+Shift+P; ROADMAP.md v0.6 C1) — same overlay/panel/
+/* Command Palette (Mod+Shift+P) — same overlay/panel/
    input/list shape as .quickopen-* above (own class namespace per this
    codebase's convention: each dialog module owns its own prefix even when
    visually near-identical, e.g. the .goto- and .fif- families below),
@@ -916,7 +916,7 @@ select:focus-visible {
   font-family: var(--editor-font-family, ui-monospace, monospace);
 }
 
-/* Replace-in-files (ROADMAP.md v0.5 Track S) — a second control row plus a
+/* Replace-in-files — a second control row plus a
    dry-run preview/results view layered onto the panel above. Kept as its
    own `.fif-replace-*`/`.fif-replace-item-*` rulesets (mirroring
    batchconvert.ts's `.batchconvert-*` treatment) rather than reusing
@@ -1878,7 +1878,7 @@ select:focus-visible {
   border-color: var(--border);
 }
 
-/* .charinspect-panel (src/charinspect.ts, ROADMAP.md v0.4 Track A) shares
+/* .charinspect-panel (src/charinspect.ts) shares
    this rule for visual consistency with the encoding-detection diagnostics
    popup it mirrors, but deliberately never carries the .detectcard-panel
    class itself on its own element — each module's "already open" guard
@@ -1987,7 +1987,7 @@ select:focus-visible {
   font-weight: 600;
 }
 
-/* Lossy-save character preview (ROADMAP.md v0.4 Track A, src/lossysave.ts):
+/* Lossy-save character preview (src/lossysave.ts):
    the sample list inside a .confirm-dialog can run up to SAMPLE_CAP (20)
    lines, well past what should grow the dialog itself -- scrolls instead,
    same max-height/overflow-y idiom as .batchconvert-scan-errors-list. */
@@ -2013,7 +2013,7 @@ select:focus-visible {
   color: var(--fg-faint);
 }
 
-/* Document Info dialog (src/docinfo.ts, ROADMAP.md v0.6 E1): wider than the
+/* Document Info dialog (src/docinfo.ts): wider than the
    360px .confirm-dialog default -- more rows (path, size, modified,
    encoding evidence, line-ending distribution, text stats) than the
    lossy-save/stale-file dialogs this family was originally sized for.

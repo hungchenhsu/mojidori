@@ -156,7 +156,7 @@ export interface LossySample {
 }
 
 /** Which characters can't be represented in the target encoding, not just
- *  that some can't (ROADMAP.md v0.4 Track A "Lossy-save character preview";
+ *  that some can't ("Lossy-save character preview";
  *  src-tauri/src/normalize.rs's `LossySaveReport`, shared scan technique
  *  with `RepresentabilityReport`/`checkRepresentable`). */
 export interface LossyReport {
@@ -275,7 +275,7 @@ export interface DocumentMetadata {
 
 /**
  * Fresh on-disk size and modification time for the Document Info dialog's
- * "Size"/"Modified" rows (ROADMAP.md v0.6 E1) — a re-read, not a
+ * "Size"/"Modified" rows — a re-read, not a
  * frontend-cached value, matching `explainDetection`'s own "always
  * re-verify" precedent. Read-only and side-effect free.
  */
@@ -319,7 +319,7 @@ export interface LineEndingDistribution {
 
 /**
  * Streaming line-ending distribution (LF/CRLF/lone-CR counts) for the
- * Document Info dialog (ROADMAP.md v0.6 E1) — reuses the same LF/CRLF/
+ * Document Info dialog — reuses the same LF/CRLF/
  * lone-CR semantics as `doc.lineEnding` (src-tauri/src/linebreak.rs), never
  * a second, independently-drifting classifier. Bounded at the Rust core's
  * large-file threshold: exact for anything at or under that size, a
@@ -398,7 +398,7 @@ export function documentInfoSnapshot(
  * encoding can't represent some characters, the result comes back with
  * `unmappable: true` and `written: false` — nothing was written and the
  * file on disk is untouched. `lossyReport` names *which* characters and
- * *where* (ROADMAP.md v0.4 Track A "Lossy-save character preview") — see
+ * *where* ("Lossy-save character preview") — see
  * `showLossySaveConfirm` (src/lossysave.ts). Re-invoke with `allowLossy:
  * true` (only after explicit user confirmation) to write the lossy bytes.
  *
@@ -492,7 +492,7 @@ export interface SessionFile {
   title: string;
   withBom: boolean;
   lineEnding: string;
-  /** User-toggled per-tab read-only lock (ROADMAP.md v0.4 Track C),
+  /** User-toggled per-tab read-only lock,
    *  restored on relaunch so a locked tab stays locked — see
    *  src-tauri/src/session.rs `SessionFile::user_read_only`. */
   userReadOnly: boolean;
@@ -533,15 +533,15 @@ export interface Preferences {
    *  src/editor.ts `indentGuideLevels`/`setIndentGuides`). */
   indentGuides: boolean;
   /** Inline highlighting of the curated invisible/ambiguous character audit
-   *  (View menu, default on — it's a trust feature, see ROADMAP.md v0.4
-   *  Track A and src/editor.ts `setSuspiciousChars`). Only gates the inline
+   *  (View menu, default on — it's a trust feature, see
+   *  src/editor.ts `setSuspiciousChars`). Only gates the inline
    *  highlight; the status-bar suspicious-character count is independent
    *  of this preference (see main.ts `computeAndShowSuspiciousChars`). */
   suspiciousChars: boolean;
   /** Fallback indent width (spaces-per-level / tab display width) used when
    *  per-buffer indentation detection can't confidently infer one — no
-   *  indentation in the file, or an inconsistent tabs+spaces mix (ROADMAP.md
-   *  v0.4 Track C; see src/indentdetect.ts `detectIndentation` and
+   *  indentation in the file, or an inconsistent tabs+spaces mix (see
+   *  src/indentdetect.ts `detectIndentation` and
    *  src/editor.ts `EditorHandle.setIndentation`). Also the tab *display*
    *  width for a tabs-indented file: unlike a spaces file's step, a tab's
    *  own visual width can never be inferred from the tab characters
@@ -554,7 +554,7 @@ export interface Preferences {
    *  mirrors prefs.rs `extension_encodings: Vec<(String, String)>`. */
   extensionEncodings: [string, string][];
   /** Opt-in: strip trailing spaces/tabs from every line as part of the
-   *  normal save flow (ROADMAP.md v0.7 Track C). Default `false` — unlike
+   *  normal save flow. Default `false` — unlike
    *  `indentGuides`/`suspiciousChars`, this rewrites buffer content, not
    *  just a display setting, so it stays opt-in like `showInvisibles`. See
    *  main.ts's `runSaveFlow`/`shouldTrimTrailingWhitespaceOnSave`
@@ -633,7 +633,7 @@ export interface PaletteCommand {
 
 /**
  * List every dispatchable native-menu command as `(id, label)` pairs in
- * `locale`, for the Command Palette (ROADMAP.md v0.6 C1). `id` is the same
+ * `locale`, for the Command Palette. `id` is the same
  * string `main.ts`'s `mojidori://menu` listener dispatches on; `label` is
  * exactly what's currently shown for that id in the native menu — `locale`
  * is already-resolved ("en" | "zh-TW" | "ja" | "zh-CN"), the same contract
@@ -716,7 +716,7 @@ export function addRecentFile(path: string): Promise<string[]> {
   return invoke<string[]>("add_recent_file", { path });
 }
 
-/** Empty the recent list (ROADMAP.md v0.6 C4: File > Clear Recently
+/** Empty the recent list (File > Clear Recently
  *  Opened); returns the (now empty) list, mirroring addRecentFile's
  *  return shape. */
 export function clearRecentFiles(): Promise<string[]> {
@@ -1282,8 +1282,8 @@ export interface EncodeCharResult {
 /**
  * Encode a single character (`ch` must be exactly one Unicode code point —
  * see src/editor.ts's `characterBeforeCursor`) to its byte sequence under
- * `encoding`, for the status-bar character-inspector popup (ROADMAP.md v0.4
- * Track A). Read-only and side-effect free: never touches disk. There is no
+ * `encoding`, for the status-bar character-inspector popup. Read-only and
+ * side-effect free: never touches disk. There is no
  * `withBom` parameter — a BOM is a file-level, offset-0-only marker, not a
  * property of one character's bytes. UTF-16LE/BE are hand-encoded on the
  * Rust side rather than going through `encoding_rs`'s `new_encoder()` (see
@@ -1308,8 +1308,8 @@ export interface RepresentabilityReport {
 }
 
 /**
- * Representability dry-run for Edit > Normalize to NFC/NFD (ROADMAP.md v0.4
- * Track A) [danger]: before the frontend applies a normalization to the
+ * Representability dry-run for Edit > Normalize to NFC/NFD [danger]: before
+ * the frontend applies a normalization to the
  * live buffer, check whether `text` (the *result* of normalizing) can still
  * be losslessly saved as `encoding` — mirroring `save_document`'s own
  * two-phase lossy-encode gate, run one step earlier. See main.ts's

@@ -1,6 +1,6 @@
 //! Line-offset index for huge files: fast go-to-line and bookmarks beyond
-//! the loaded chunk window (ARCHITECTURE.md's large-file mode, Track B,
-//! ROADMAP.md). `chunk.rs` only knows how to page forward/backward from an
+//! the loaded chunk window (ARCHITECTURE.md's large-file mode).
+//! `chunk.rs` only knows how to page forward/backward from an
 //! already-loaded offset — jumping straight to line 1,234,567 of a
 //! multi-gigabyte file would otherwise mean paging through every chunk in
 //! between. This module instead builds a sparse index of checkpoint byte

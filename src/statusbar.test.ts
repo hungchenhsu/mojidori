@@ -16,7 +16,7 @@ describe("formatSize", () => {
   });
 });
 
-// ROADMAP.md v0.4 Track A character inspector.
+// Character inspector.
 describe("formatCodePoint", () => {
   it("formats an ASCII character, zero-padded to 4 digits", () => {
     expect(formatCodePoint("A")).toBe("U+0041");

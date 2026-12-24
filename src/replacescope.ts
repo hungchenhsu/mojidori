@@ -1,4 +1,4 @@
-// Pure core for "find/replace in selection" (ROADMAP.md v0.7 Track C)
+// Pure core for "find/replace in selection"
 // [danger]: CodeMirror 6's @codemirror/search has no concept of scoping
 // Replace/Replace All to the current selection — its `replaceNext`/
 // `replaceAll` commands (node_modules/@codemirror/search) always operate on
@@ -16,7 +16,7 @@
 // whole-document replace for every case where the two should agree.
 //
 // One exception to "editor.ts is the only caller": `buildReplaceScopeResultMessage`
-// near the bottom of this file (ROADMAP.md v0.9 C2, issue #292's optional
+// near the bottom of this file (issue #292's optional
 // follow-up) is also imported directly by main.ts's `dispatchMenuCommand`.
 // It is a plain string-formatting function with no CodeMirror dependency of
 // its own — it only reads `ReplaceScopeResult`'s counts and `i18n.ts`'s
@@ -63,7 +63,7 @@
 //    dist/index.js:672-676) — can still show something that neither this
 //    module nor CM6's own whole-document Replace All will touch. That
 //    residual gap is CM6's own, identical in both, and is what
-//    `ReplaceScopeResult.skippedNonPrecise` (ROADMAP.md v0.9 C2, issue
+//    `ReplaceScopeResult.skippedNonPrecise` (issue
 //    #292's optional follow-up) counts and `buildReplaceScopeResultMessage`
 //    surfaces to the user, rather than leaving it invisible.
 // 2. Canonical reordering is not handled, because upstream does not
@@ -196,7 +196,7 @@ export interface ReplaceScopeResult {
    * match was actually replaced (ranges after that one are never scanned,
    * the same way CM6's own `replaceNext` never looks past the match it took).
    * `main.ts`'s `dispatchMenuCommand` feeds this (alongside `edits.length`)
-   * into `shouldShowReplaceScopeResult` (ROADMAP.md v0.9 C2) to decide
+   * into `shouldShowReplaceScopeResult` to decide
    * whether to show `buildReplaceScopeResultMessage`'s disclosure at all: a
    * value of `0` is the ordinary, fully-silent case regardless of mode; a
    * positive value means at least one on-screen highlighted match was not
@@ -237,8 +237,8 @@ interface FoundMatch {
 
 /** The result of scanning one range for matches: the replaceable matches
  *  themselves, plus (plain-string mode only — see `matchesInRange`) how many
- *  additional matches were found but skipped for not being `precise`
- *  (ROADMAP.md v0.9 C2). Shared return shape for `stringMatchesInRange` and
+ *  additional matches were found but skipped for not being `precise`. Shared
+ *  return shape for `stringMatchesInRange` and
  *  `regexMatchesInRange` via `matchesInRange`, so every caller of
  *  `matchesInRange` gets the skipped count for free regardless of mode. */
 interface RangeScanResult {
@@ -644,7 +644,7 @@ function matchNormalizedChar(
  * WebView's main thread.
  *
  * Alongside the replaceable matches, also counts every match this scan found
- * but did not push because it was not `precise` (ROADMAP.md v0.9 C2, issue
+ * but did not push because it was not `precise` (issue
  * #292's optional follow-up) — the same count the "matches come back
  * strictly ascending" bullet above already relies on being tracked
  * (`partials` is cleared, and the scan resumes, for an imprecise match too,
@@ -1051,7 +1051,7 @@ function mapRangeEndpoints(
 
 /**
  * Replace every match of `query` found within `ranges`, across every range
- * (ROADMAP.md v0.7 Track C "Replace All in Selection"; CM6's own
+ * ("Replace All in Selection"; CM6's own
  * `replaceAll`, scoped). Each range is searched and replaced independently
  * (see the module header); a match that starts inside one range but ends
  * outside it (crosses the range boundary) is never replaced, matching
@@ -1140,7 +1140,7 @@ export function replaceAllInSelection(
   // when it touches that `to` exactly — see this function's doc comment.
   let previousRangeTo: number | null = null;
   let previousRangeLastAcceptedTo = -1;
-  // Summed across every non-empty range's own scan (ROADMAP.md v0.9 C2) —
+  // Summed across every non-empty range's own scan —
   // see `ReplaceScopeResult.skippedNonPrecise`'s doc comment.
   let skippedNonPrecise = 0;
   for (const range of ranges) {
@@ -1180,8 +1180,8 @@ export function replaceAllInSelection(
  * Replace just the first match of `query` found within `ranges` — the
  * first range (in the given, ascending order — CM6 selection ranges are
  * always kept in ascending, non-overlapping order) that contains any match
- * at all, and within that range, the earliest one (ROADMAP.md v0.7 Track C
- * "Replace in Selection"). Every other range is left untouched apart from
+ * at all, and within that range, the earliest one ("Replace in Selection").
+ * Every other range is left untouched apart from
  * the position shift the one replacement's length change gives it (see
  * `ReplaceScopeResult.ranges`'s doc comment) — a following invocation with
  * the returned `ranges` as the new selection preserves the scope. The
@@ -1203,7 +1203,7 @@ export function replaceAllInSelection(
  * untouched neighboring range never grows to swallow a match that was
  * actually replaced in a different range.
  *
- * `skippedNonPrecise` (ROADMAP.md v0.9 C2) only ever reflects ranges this
+ * `skippedNonPrecise` only ever reflects ranges this
  * function actually scanned: every range up to and including the one whose
  * first match was replaced, in order — never the ranges after it, which are
  * never reached once a match is found (mirroring @codemirror/search's own
@@ -1266,7 +1266,7 @@ export type ScopedReplaceMode = "single" | "all";
 /**
  * Whether main.ts's `dispatchMenuCommand` should show
  * `buildReplaceScopeResultMessage`'s disclosure dialog for a given scoped
- * Replace/Replace All outcome (ROADMAP.md v0.9 C2). `false` whenever
+ * Replace/Replace All outcome. `false` whenever
  * `skippedNonPrecise === 0` regardless of mode — an ordinary, fully-precise
  * run (the overwhelming common case) stays exactly as silent as it was
  * before this feature existed, matching every other Line-Operations-style
@@ -1306,8 +1306,8 @@ export function shouldShowReplaceScopeResult(
 }
 
 /**
- * The result message for a scoped Replace/Replace All (ROADMAP.md v0.9 C2,
- * issue #292's optional follow-up) — split out from the DOM-driving
+ * The result message for a scoped Replace/Replace All (issue #292's optional
+ * follow-up) — split out from the DOM-driving
  * `dispatchMenuCommand` in main.ts so it's vitest-covered without a WebView
  * (mirrors streamreplace.ts's `buildStreamReplaceResultMessage` /
  * lossysave.ts's `buildLossySaveDialogContent`).

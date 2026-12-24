@@ -21,7 +21,7 @@ describe("createSessionPersister", () => {
     await expect(persister.persist()).resolves.toBeUndefined();
   });
 
-  // Regression for the v0.7 Track R race (same shape as issue #252/PR
+  // Regression for the v0.7 race (same shape as issue #252/PR
   // #270's recentOps): without a queue, two persist() calls fire save()
   // concurrently, and whichever IPC response resolves first "wins" on
   // disk — here the second (fresher) write resolves fast while the first

@@ -250,7 +250,7 @@ describe("buildReplaceConfirmMessage", () => {
   it("names the lossy file count and explains the HTML numeric character reference fallback when lossyFileCount > 0", () => {
     const message = buildReplaceConfirmMessage(5, 12, 2);
     expect(message).toBe(t("findInFiles.replaceConfirmMessageLossy", 5, 12, 2));
-    // The exact semantics (S1-reviewed app behavior): an unmappable
+    // The exact semantics (reviewed app behavior): an unmappable
     // replacement character is not rejected, it is written as a literal
     // "&#NNNN;" numeric character reference. The wording must say so
     // explicitly, not gloss over it.

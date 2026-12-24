@@ -1,4 +1,4 @@
-// Auto-update (ROADMAP.md D2): background startup check + a manual "Check
+// Auto-update: background startup check + a manual "Check
 // for Updates…" menu entry, both routed through `checkForUpdatesAndPrompt`
 // below. Talks to the Rust-side `tauri-plugin-updater` / `tauri-plugin-process`
 // plugins via raw `invoke("plugin:<name>|<command>", ...)` calls instead of
@@ -229,7 +229,7 @@ async function promptAndInstall(update: UpdateMetadata, deps: UpdaterDeps): Prom
 }
 
 /** Guards against the startup background check and a manual File > Check
- *  for Updates… click overlapping (ROADMAP.md D2, Codex re-review of PR
+ *  for Updates… click overlapping (Codex re-review of PR
  *  #309): `freezeForUpdate`/`unfreezeForUpdate` toggle a single boolean in
  *  main.ts, not a refcount, so two concurrent runs of `checkForUpdatesAndPrompt`
  *  would race each other's freeze/unfreeze — one run's `finally` could

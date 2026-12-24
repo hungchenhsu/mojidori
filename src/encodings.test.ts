@@ -111,7 +111,7 @@ describe("groupEncodingChoices", () => {
   });
 });
 
-// ROADMAP.md v0.5 Track E3: which catalog values chardetng's statistical
+// Which catalog values chardetng's statistical
 // guess can never itself produce, verified against chardetng 0.1.17's own
 // README (see MANUAL_ONLY_ENCODINGS's doc comment in encodings.ts for the
 // citation) rather than assumed from encoding age or byte width.
@@ -180,7 +180,7 @@ describe("isManualOnlyEncoding", () => {
   });
 });
 
-// ROADMAP.md v0.7 Track C encoding-picker alias search: investigation found
+// Encoding-picker alias search: investigation found
 // the picker had no filter mechanism at all (popup.ts's showMenu is a plain
 // click list), so this is new, not an extension of existing matching. Every
 // alias asserted against here is cited in ENCODING_ALIASES's own doc

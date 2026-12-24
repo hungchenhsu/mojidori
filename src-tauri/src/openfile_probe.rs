@@ -1,4 +1,4 @@
-//! Open-file latency probe (ROADMAP v0.4 Track B: "File-open latency
+//! Open-file latency probe ("File-open latency
 //! budget script"). A companion to `startup_probe.rs` that isolates
 //! "trigger open -> content rendered" from full cold-start latency, so a
 //! change to the open path can be measured without the WebView/prefs/

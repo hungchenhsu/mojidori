@@ -172,7 +172,7 @@ fn print_window(window: tauri::WebviewWindow) -> Result<(), String> {
 /// Files larger than this open as a read-only preview instead of loading
 /// fully into the WebView. `pub(crate)` so other bounded-scan commands can
 /// share the exact same cutoff rather than re-declaring their own — see
-/// `docinfo.rs`'s `line_ending_distribution` (ROADMAP.md v0.6 E1).
+/// `docinfo.rs`'s `line_ending_distribution`.
 pub(crate) const LARGE_FILE_THRESHOLD: u64 = 10 * 1024 * 1024;
 /// How much of a large file the preview shows.
 const PREVIEW_BYTES: usize = 2 * 1024 * 1024;
@@ -289,7 +289,7 @@ pub struct SaveResult {
     /// that stat.
     fingerprint: Option<Fingerprint>,
     /// Which characters can't be represented in `encoding`, not just that
-    /// some can't (ROADMAP.md v0.4 Track A "Lossy-save character preview")
+    /// some can't ("Lossy-save character preview")
     /// [danger]. Populated only on the lossy-rejection path (`unmappable:
     /// true, written: false`, from the first, `allow_lossy: false` call);
     /// `None` on every other result — a successful write (lossy or not)
@@ -1471,7 +1471,7 @@ pub fn run() {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let builder = builder.plugin(tauri_plugin_window_state::Builder::default().build());
 
-    // Auto-update (ROADMAP.md D2), desktop only (Windows/Linux/macOS) per
+    // Auto-update, desktop only (Windows/Linux/macOS) per
     // the plugin's own docs — same gate as tauri-plugin-window-state above.
     // The frontend drives the whole check/prompt/download/relaunch flow
     // (src/updater.ts) via raw `invoke("plugin:updater|...")` calls rather
@@ -1485,7 +1485,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         // Lets the updater flow (src/updater.ts) relaunch the app after
-        // installing a downloaded update (ROADMAP.md D2).
+        // installing a downloaded update.
         .plugin(tauri_plugin_process::init())
         .manage(quit::PendingQuit::default())
         .manage(store::DamagedFiles::default())
@@ -3320,7 +3320,7 @@ mod tests {
             "refused save must leave the original bytes on disk untouched"
         );
 
-        // ROADMAP.md v0.4 Track A "Lossy-save character preview": the
+        // "Lossy-save character preview": the
         // rejection must name *which* character can't be encoded and
         // *where* (Ln:Col), not just that some can't. "hello 🚀 世界" -- 世
         // and 界 are ordinary Big5-representable Traditional Chinese
@@ -3343,7 +3343,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// Failing-test-first target (ROADMAP.md v0.4 Track A "Lossy-save
+    /// Failing-test-first target ("Lossy-save
     /// character preview"): position must be computed against the
     /// LF-normalized `content` the frontend sent, never the
     /// line-ending-converted buffer `encoding::encode` actually writes.

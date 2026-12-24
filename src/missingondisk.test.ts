@@ -36,7 +36,7 @@ describe("isConfirmedMissing", () => {
 
 // ---------------------------------------------------------------------------
 // main.ts-shaped simulation for the doc.missingOnDisk flag's full lifecycle
-// (ROADMAP.md v0.7 Track V "external delete/rename visibility"). Same
+// ("external delete/rename visibility"). Same
 // technique as asyncguard.test.ts/savemutex.test.ts (main.ts itself has no
 // *.test.ts — see savecompletion.ts's header comment): mirrors
 // fetchAndApplyReload/markMissingIfConfirmed/applyOpenedForReload/

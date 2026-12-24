@@ -427,7 +427,7 @@ describe("showFindInFiles — stopping a search in the core", () => {
   });
 });
 
-// ROADMAP.md v0.5 Track S (frontend item): replace-in-files, layered onto
+// Replace-in-files, layered onto
 // the same panel above. The plain-find suites above already prove the base
 // search flow is untouched (they still pass unmodified); the suites below
 // cover the new replace field/button/preview/confirm/execute addition.

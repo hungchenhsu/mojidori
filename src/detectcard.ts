@@ -79,8 +79,8 @@ export interface DetectionEvidence {
 /**
  * Pure helper: the detection-evidence rows and notes, without the "File"/
  * "Currently using" framing `formatDetectionCard` below adds for its own
- * status-bar popup. Split out so the Document Info dialog (ROADMAP.md v0.6
- * E1, docinfo.ts) can reuse the exact same evidence — including the
+ * status-bar popup. Split out so the Document Info dialog (docinfo.ts) can
+ * reuse the exact same evidence — including the
  * large-file truncated-sample warning — as its own "Encoding" section
  * without a second, independently-drifting formatter; `formatDetectionCard`
  * itself is now a thin wrapper around this.

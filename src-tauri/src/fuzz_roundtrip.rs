@@ -1,5 +1,5 @@
-//! Deterministic-PRNG fuzz expansion for the encoding round-trip contract
-//! (ROADMAP v0.4 Track D), scheduled before the Track A content-transform
+//! Deterministic-PRNG fuzz expansion for the encoding round-trip contract,
+//! scheduled before the content-transform
 //! work (full-width/half-width, normalization) lands on top of the
 //! encoding layer.
 //!
@@ -28,7 +28,7 @@
 //! gb18030, Shift_JIS, EUC-JP, EUC-KR, or windows-1252 -- this file adds
 //! deterministic-PRNG coverage across all ten.
 //!
-//! **v0.5 Track E1 update**: `src/encodings.ts`'s curated picker grew from
+//! **v0.5 update**: `src/encodings.ts`'s curated picker grew from
 //! 11 to 27 entries (windows-125x family, four ISO-8859 members, KOI8-R/U,
 //! windows-874, macintosh -- sixteen more single-byte encodings), and this
 //! file's per-encoding round-trip coverage (fuzz test + pool sanity test)
@@ -36,7 +36,7 @@
 //! lives here, not in `encoding.rs`" precedent this file established. See
 //! `ALL_ENCODING_LABELS` below, which is now the Rust-side mirror of the
 //! full 26-distinct-value picker list (27 minus the UTF-8/UTF-8-BOM
-//! duplicate), and the "v0.5 Track E1" pool section further down.
+//! duplicate), and the "v0.5" pool section further down.
 //!
 //! ## What this fuzzes (and what it deliberately does not)
 //!
@@ -86,8 +86,8 @@
 //! `mojibake::REPAIR_PAIRS` (made `pub(crate)` for this file to iterate
 //! without duplicating it) lists the wizard's eighteen supported
 //! `(intermediate, original)` mis-decode hypotheses (ten plus the five
-//! admitted by the ROADMAP v0.7 Track E investigation batch, plus the
-//! three admitted by the ROADMAP v0.9 Track B1 investigation batch). For
+//! admitted by the v0.7 investigation batch, plus the
+//! three admitted by the v0.9 investigation batch). For
 //! each, this file
 //! generates representable `original`-text, encodes it (the bytes a real
 //! file would have had), mis-decodes those bytes with `intermediate`
@@ -97,7 +97,7 @@
 //! `apply_mojibake_repair` recovers the original text exactly.
 
 /// Minimal hand-rolled xorshift64 (Marsaglia 2003, public domain) PRNG.
-/// No `rand` crate: ROADMAP's no-new-dependencies constraint, and (per
+/// No `rand` crate: CLAUDE.md's no-new-dependencies constraint, and (per
 /// the module doc above) there was no existing PRNG in the crate to reuse
 /// either. Deterministic and reproducible: the same seed and call
 /// sequence always produce the same numbers, which is all a fuzz harness
@@ -211,7 +211,7 @@ const LATIN_EXTENDED_A: (u32, u32) = (0x0100, 0x017F);
 const GENERAL_PUNCTUATION: (u32, u32) = (0x2000, 0x206F);
 const CURRENCY_SYMBOLS: (u32, u32) = (0x20A0, 0x20CF);
 const LETTERLIKE_SYMBOLS: (u32, u32) = (0x2100, 0x214F);
-// v0.5 Track E1: candidate ranges for the sixteen new single-byte pools.
+// v0.5: candidate ranges for the sixteen new single-byte pools.
 const CYRILLIC: (u32, u32) = (0x0400, 0x04FF); // covers KOI8-U's Ukrainian letters too
 const GREEK: (u32, u32) = (0x0370, 0x03FF);
 const HEBREW: (u32, u32) = (0x0590, 0x05FF);
@@ -283,7 +283,7 @@ fn windows1252_pool() -> Vec<char> {
     )
 }
 
-// --- v0.5 Track E1: windows-125x / ISO-8859 / KOI8 / windows-874 /
+// --- v0.5: windows-125x / ISO-8859 / KOI8 / windows-874 /
 // macintosh pools ---------------------------------------------------------
 //
 // Same encode-filter method as `windows1252_pool` above, one script-
@@ -704,7 +704,7 @@ mod tests {
         assert_pool_is_representable("windows-1252", &windows1252_pool(), 30);
     }
 
-    // --- v0.5 Track E1 pool sanity tests ---------------------------------
+    // --- v0.5 pool sanity tests ---------------------------------
     // Floors of 150 are well under every measured pool size (192-249 chars,
     // dominated by the ASCII_NO_EOL range shared with every pool above) --
     // a conservative "the filter didn't eat everything" floor, not a pin,
@@ -894,7 +894,7 @@ mod tests {
         }
     }
 
-    /// Failing-test-first (ROADMAP.md v0.5 Track E1): the frontend's
+    /// Failing-test-first: the frontend's
     /// curated encoding picker (`src/encodings.ts`'s `encodingChoices`,
     /// mirrored here as `ALL_ENCODING_LABELS`) can only ever offer a label
     /// the Rust core actually resolves to the *same canonical name* it was
@@ -1029,7 +1029,7 @@ mod tests {
         run_round_trip_fuzz("windows-1252", 60, &mut rng, &TextSource::Pool(&pool));
     }
 
-    // --- v0.5 Track E1: round-trip fuzz for the sixteen new encodings ---
+    // --- v0.5: round-trip fuzz for the sixteen new encodings ---
 
     #[test]
     fn round_trip_fuzz_windows1250_60cases() {
@@ -1258,7 +1258,7 @@ mod tests {
     /// pool member's re-encoded bytes is likewise a rare, gracefully
     /// skipped edge rather than the common case.
     ///
-    /// ROADMAP v0.7 Track E batch (five more pairs, all admitted -- see
+    /// v0.7 batch (five more pairs, all admitted -- see
     /// `mojibake::REPAIR_PAIRS`'s doc comment for each one's evaluation):
     /// `(windows-1251, UTF-8)` and `(windows-1250, UTF-8)` are the same
     /// shape as `(windows-1252, UTF-8)` (single-byte total-decoder
@@ -1306,7 +1306,7 @@ mod tests {
                     TextSource::Pool(&pools.latin1_supplement)
                 }
                 ("KOI8-R", "windows-1251") => TextSource::Pool(&pools.windows1251),
-                // ROADMAP v0.7 Track E batch -- see this function's doc
+                // v0.7 batch -- see this function's doc
                 // comment for why each of these five reuses an existing
                 // pool/source rather than needing a new one.
                 ("windows-1251", "UTF-8") | ("windows-1250", "UTF-8") => {
@@ -1316,7 +1316,7 @@ mod tests {
                     TextSource::Pool(&pools.latin1_supplement)
                 }
                 ("KOI8-U", "windows-1251") => TextSource::Pool(&pools.windows1251),
-                // ROADMAP v0.9 Track B1 batch (three more pairs, all
+                // v0.9 batch (three more pairs, all
                 // admitted -- see `mojibake::REPAIR_PAIRS`'s doc comment
                 // for each one's evaluation): `(windows-1256, UTF-8)` and
                 // `(windows-1258, UTF-8)` are single-byte total-decoder

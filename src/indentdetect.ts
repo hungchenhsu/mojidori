@@ -1,5 +1,5 @@
 // Pure indentation-style detection for the status-bar indentation segment
-// and CM6's indentUnit/tabSize wiring (ROADMAP.md v0.4 Track C). Like
+// and CM6's indentUnit/tabSize wiring. Like
 // textstats.ts/lineops.ts, this file only knows about plain strings, so it
 // is unit-testable without a WebView (see indentdetect.test.ts) and reusable
 // from the CM6-facing wrapper in editor.ts (`detectIndentationOf`, which

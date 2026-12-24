@@ -1,5 +1,5 @@
-// Pure word/char/line counting for the status-bar text-stats segment
-// (ROADMAP.md v0.4 Track C). Deliberately split from the CM6 plumbing in
+// Pure word/char/line counting for the status-bar text-stats segment.
+// Deliberately split from the CM6 plumbing in
 // editor.ts's `textStatsOf`: this file only knows about strings, so it is
 // unit-testable without a WebView (see textstats.test.ts), and reusable
 // for both the whole document and a bounded selection range.
@@ -24,7 +24,7 @@ export interface TextStats {
 }
 
 // CJK ranges that count as one word per character (see module doc comment
-// above). Deliberately narrow to exactly what ROADMAP.md's spec calls out:
+// above). Deliberately narrow to exactly:
 // CJK Unified Ideographs + Extension A (not the supplementary-plane
 // Extensions B-G), Hiragana + Katakana, and the Hangul syllable block.
 function isCjkChar(cp: number): boolean {

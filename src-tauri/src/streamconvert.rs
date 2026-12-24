@@ -1,5 +1,5 @@
-//! Streaming encoding conversion for large files on disk (ROADMAP.md v0.4
-//! Track B "Streaming encoding conversion for large files") [danger]:
+//! Streaming encoding conversion for large files on disk ("Streaming encoding
+//! conversion for large files") [danger]:
 //! re-encodes an entire file to a different target encoding via
 //! bounded-chunk streaming decode -> re-encode, atomically committed, so
 //! memory use stays flat (`O(CHUNK_BYTES)`) regardless of file size --
@@ -52,8 +52,8 @@
 //! agrees, re-invokes this command with `allow_lossy: true` -- which
 //! re-streams the file from scratch (there is no cheaper way to "resume" a
 //! discarded temp file) and commits. This is the "one read per call, two
-//! reads only when a lossy retry actually happens" trade the ROADMAP task
-//! explicitly accepts as performance-acceptable, the same shape
+//! reads only when a lossy retry actually happens" trade was
+//! explicitly accepted as performance-acceptable, the same shape
 //! `save_document`'s own two-call gate already has.
 //!
 //! Line endings are never touched (mirrors `stream_replace_in_file`, which

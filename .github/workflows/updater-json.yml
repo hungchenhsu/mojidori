@@ -4,7 +4,7 @@ name: Publish updater feed
 # .../releases/latest/download/latest.json: release.yml's release is
 # `prerelease: true` (all v0.x are alphas), and GitHub's "latest" release
 # semantics explicitly skip prereleases — so that endpoint would 404
-# forever (ROADMAP.md D2 critic finding). Instead there's one fixed
+# forever. Instead there's one fixed
 # "updater" release (tag `updater`, never itself an alpha/draft) whose
 # latest.json is republished here every time the maintainer manually
 # publishes a real release — this only fires on that user-gated action,

@@ -90,7 +90,7 @@ const LABELS: &[(&str, &str, &str, &str, &str)] = &[
         "Mojidori を終了",
         "退出 Mojidori",
     ),
-    // ROADMAP.md D2 signing + auto-update: opens the same check/prompt
+    // Signing + auto-update: opens the same check/prompt
     // flow the startup background check runs (src/updater.ts), but
     // synchronously surfaces "you're up to date" / "check failed" too —
     // a manual click that silently does nothing would read as broken.
@@ -307,7 +307,7 @@ const LABELS: &[(&str, &str, &str, &str, &str)] = &[
         "NFD に正規化",
         "规范化为 NFD",
     ),
-    // ROADMAP.md v0.7 Track C stretch: not part of line_ops_menu above —
+    // Not part of line_ops_menu above —
     // it inserts at the cursor rather than transforming a line/selection
     // span, so it sits as its own Edit-menu entry instead (see `build`'s
     // Edit submenu below).
@@ -521,7 +521,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         )
         .separator()
         .item(
-            // ROADMAP.md v0.6 C4: there is no native submenu enumerating
+            // There is no native submenu enumerating
             // individual recent files (open_recent above opens quickopen.ts's
             // in-DOM picker instead, populated from the frontend's
             // `recentFiles` cache — see src/main.ts's `dispatchMenuCommand`
@@ -554,8 +554,8 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
                 .build(app)?,
         )
         .item(
-            // Built disabled: the closed-tabs stack (ROADMAP.md v0.5
-            // Track C) is session-local and always empty at launch;
+            // Built disabled: the closed-tabs stack is session-local and
+            // always empty at launch;
             // sync_reopen_closed_tab_menu enables the item once the
             // frontend records the first closed tab.
             &MenuItemBuilder::with_id("reopen_closed_tab", l("reopen_closed_tab"))
@@ -572,7 +572,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         )
         .separator()
         .item(
-            // Read-only trust surface (ROADMAP.md v0.6 E1): no accelerator,
+            // Read-only trust surface: no accelerator,
             // opens an in-DOM dialog (src/docinfo.ts), not a further native
             // flow. Always enabled, including for an untitled tab — the
             // dialog itself shows a reduced, buffer-only view rather than
@@ -582,7 +582,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         )
         .separator()
         .item(
-            // ROADMAP.md D2 signing + auto-update: no accelerator, matches
+            // Signing + auto-update: no accelerator, matches
             // insert_datetime/document_info's own "opens a dialog, no
             // further native flow, Command Palette is enough" precedent.
             // Placed in File (not the macOS app_menu, unlike Preferences)
@@ -652,7 +652,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&MenuItemBuilder::with_id("to_full_width", l("to_full_width")).build(app)?)
         .item(&MenuItemBuilder::with_id("to_half_width", l("to_half_width")).build(app)?)
         .separator()
-        // ROADMAP.md v0.4 Track A [danger]. Whole-document transforms, like
+        // Whole-document transforms, like
         // sort/unique/trim above (not a selection-verbatim transform like
         // upper/lowercase or full/half-width) — see main.ts's
         // `runNormalizeFlow`, which always normalizes the entire buffer via
@@ -716,7 +716,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             &MenuItemBuilder::with_id("goto_matching_bracket", l("goto_matching_bracket"))
                 .build(app)?,
         )
-        // ROADMAP.md v0.7 Track C [danger]: @codemirror/search's own panel
+        // @codemirror/search's own panel
         // has no "in selection" scope toggle, and this project deliberately
         // leaves that native panel unmodified (see replacescope.ts's module
         // comment) — these two commands run the scoped replace directly
@@ -724,8 +724,8 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         // (@codemirror/search's `getSearchQuery`), reachable only from this
         // menu and the Command Palette. No accelerator: a brand-new
         // capability with no existing keymap entry to mirror, and picking a
-        // fresh cross-platform shortcut needs the dual-WebView manual
-        // acceptance this cycle explicitly defers (ROADMAP.md v0.7 header).
+        // fresh cross-platform shortcut needs a manual check in
+        // both WebViews first.
         .item(
             &MenuItemBuilder::with_id("replace_in_selection", l("replace_in_selection"))
                 .build(app)?,
@@ -741,7 +741,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .separator()
         .item(&line_ops_menu)
         .separator()
-        // ROADMAP.md v0.7 Track C stretch: inserts a localized timestamp at
+        // Inserts a localized timestamp at
         // the cursor (src/insertdatetime.ts's formatInsertDateTime, via
         // editor.ts's insertTextAtCursor). Not folded into line_ops_menu
         // above — every item there transforms a line/selection span it
@@ -824,7 +824,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let current_prefs = crate::prefs::current(app);
     let view = SubmenuBuilder::with_id(app, "view", l("view"))
         .item(
-            // Command Palette (ROADMAP.md v0.6 C1): Mod+Shift+P opens a
+            // Command Palette: Mod+Shift+P opens a
             // fuzzy-searchable overlay (src/palette.ts) over every
             // dispatchable command in this menu -- a discoverability
             // wrapper, not a new capability. Placed first in View, the same
@@ -856,7 +856,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
                 .build(app)?,
         )
         .item(
-            // ROADMAP.md v0.4 Track A. A standalone CheckMenuItem exactly
+            // A standalone CheckMenuItem exactly
             // like word_wrap/show_invisibles/indent_guides above: a global
             // preference, native auto-toggle checkmark on click is enough,
             // no dedicated sync_* command needed (contrast read_only below,
@@ -873,7 +873,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             // corrected once the initial active tab is known: main.ts's
             // showActive (via syncReadOnlyState) calls sync_read_only_menu
             // right after restoreSession, and again on every subsequent
-            // tab switch or toggle (ROADMAP.md v0.4 Track C).
+            // tab switch or toggle.
             &CheckMenuItemBuilder::with_id("read_only", l("read_only")).build(app)?,
         )
         .separator()
@@ -962,7 +962,7 @@ pub fn sync_theme_menu<R: Runtime>(app: AppHandle<R>, theme: String) -> Result<(
 }
 
 /// Re-check (or uncheck) the View > Read-Only item and set whether it can be
-/// clicked at all (ROADMAP.md v0.4 Track C). Unlike `sync_theme_menu`'s radio
+/// clicked at all. Unlike `sync_theme_menu`'s radio
 /// group, this is a single standalone `CheckMenuItem` whose native checkmark
 /// would normally flip itself automatically on click (same as `word_wrap`) —
 /// but that alone isn't enough here: the checked state must also track
@@ -996,8 +996,8 @@ pub fn sync_read_only_menu<R: Runtime>(
     Ok(())
 }
 
-/// Enable or disable the File > Reopen Closed Tab item (ROADMAP.md v0.5
-/// Track C). The item is built disabled — the closed-tabs stack is
+/// Enable or disable the File > Reopen Closed Tab item. The item is built
+/// disabled — the closed-tabs stack is
 /// session-local, never persisted, and therefore always empty at launch —
 /// and this flips it as the frontend's stack becomes non-empty/empty
 /// (main.ts's `syncReopenClosedTabState`, called after every push/pop).
@@ -1024,8 +1024,8 @@ pub fn sync_reopen_closed_tab_menu<R: Runtime>(
     Ok(())
 }
 
-/// Enable or disable the File > Clear Recently Opened item (ROADMAP.md
-/// v0.6 C4). Unlike `sync_reopen_closed_tab_menu`'s stack — session-local
+/// Enable or disable the File > Clear Recently Opened item. Unlike
+/// `sync_reopen_closed_tab_menu`'s stack — session-local
 /// and therefore always empty at launch — recent.json is persisted, so
 /// `build` (above) already sets the initial enabled state straight from
 /// disk; this only has to run afterward, as the frontend's `recentFiles`
@@ -1227,7 +1227,7 @@ pub fn retitle_menu<R: Runtime>(app: AppHandle<R>, locale: String) -> Result<(),
 }
 
 /// Ids present in `LABELS` that must never appear as a Command Palette
-/// entry (ROADMAP.md v0.6 C1): pure submenu containers with no dispatchable
+/// entry: pure submenu containers with no dispatchable
 /// action of their own — clicking one only opens/closes a submenu, there is
 /// no `mojidori://menu` case for any of these in main.ts's `dispatchMenuCommand`
 /// switch — plus the palette's own entry (opening the palette from inside
@@ -1244,7 +1244,7 @@ const PALETTE_EXCLUDED_IDS: &[&str] = &[
     "command_palette",
 ];
 
-/// One entry in the Command Palette's command list (ROADMAP.md v0.6 C1):
+/// One entry in the Command Palette's command list:
 /// `id` is the same string `main.ts`'s `dispatchMenuCommand` switches on;
 /// `label` is `id`'s `LABELS` text already resolved to the caller's locale.
 /// Field names are camelCase on the frontend by Tauri's default JS-binding
@@ -1262,7 +1262,7 @@ pub struct PaletteCommand {
 }
 
 /// List every dispatchable menu command as `(id, label, accelerator)` in `locale`,
-/// for the Command Palette (ROADMAP.md v0.6 C1). `locale` is
+/// for the Command Palette. `locale` is
 /// already-resolved ("en" | "zh-TW" | "ja" | "zh-CN"), the same contract as
 /// `retitle_menu` — the frontend passes `i18n.ts`'s `getLocale()` directly,
 /// so the palette can never show a different label than what's currently in
@@ -1427,10 +1427,10 @@ mod tests {
         assert_eq!(label("open", "zh-CN"), "打开…");
     }
 
-    // ROADMAP.md v0.5 Track C reopen closed tab: the File menu's new
+    // Reopen closed tab: the File menu's new
     // "reopen_closed_tab" item id, pinned across all four languages — same
     // rationale as read_only's dedicated test below.
-    // ROADMAP.md v0.6 E1 Document Info dialog: the File menu's new
+    // Document Info dialog: the File menu's new
     // "document_info" item id, pinned across all four languages — same
     // rationale as read_only's dedicated test below.
     #[test]
@@ -1449,7 +1449,7 @@ mod tests {
         assert_eq!(label("reopen_closed_tab", "zh-CN"), "重新打开关闭的标签页");
     }
 
-    // ROADMAP.md v0.4 Track C per-tab read-only mode: the View menu's new
+    // Per-tab read-only mode: the View menu's new
     // "read_only" CheckMenuItem id, pinned across all four languages —
     // labels_has_a_non_empty_string_for_every_language_and_id above only
     // checks non-emptiness, not the actual text, so this catches a typo'd
@@ -1462,7 +1462,7 @@ mod tests {
         assert_eq!(label("read_only", "zh-CN"), "只读");
     }
 
-    // ROADMAP.md v0.4 Track A invisible/ambiguous character audit: the View
+    // Invisible/ambiguous character audit: the View
     // menu's new "suspicious_chars" CheckMenuItem id, pinned across all four
     // languages — same rationale as read_only's dedicated test above.
     #[test]
@@ -1473,7 +1473,7 @@ mod tests {
         assert_eq!(label("suspicious_chars", "zh-CN"), "可疑字符");
     }
 
-    // ROADMAP.md v0.4 Track C indentation tools: the Edit > Line Operations
+    // Indentation tools: the Edit > Line Operations
     // submenu's two new leading-indentation conversion items, pinned across
     // all four languages — same rationale as read_only/suspicious_chars's
     // dedicated tests above.
@@ -1517,7 +1517,7 @@ mod tests {
         );
     }
 
-    // ROADMAP.md v0.4 Track A full-width/half-width conversion: the Edit >
+    // Full-width/half-width conversion: the Edit >
     // Line Operations submenu's two new ids, pinned across all four
     // languages -- same rationale as convert_leading_tabs_to_spaces/
     // convert_leading_spaces_to_tabs's dedicated tests above.
@@ -1537,7 +1537,7 @@ mod tests {
         assert_eq!(label("to_half_width", "zh-CN"), "转为半角");
     }
 
-    // ROADMAP.md v0.4 Track A Unicode normalization [danger]: the Edit >
+    // Unicode normalization [danger]: the Edit >
     // Line Operations submenu's two new ids, pinned across all four
     // languages -- same rationale as to_full_width/to_half_width's own
     // dedicated tests above.
@@ -1570,7 +1570,7 @@ mod tests {
     // pinned here (see src/i18n.test.ts `resolveSystemLocale` for the tag
     // classification logic this function mirrors, tested directly there).
 
-    // ROADMAP.md v0.6 C1 Command Palette: the View menu's new
+    // Command Palette: the View menu's new
     // "command_palette" item id, pinned across all four languages — same
     // rationale as read_only/document_info's dedicated tests above.
     #[test]
@@ -1581,7 +1581,7 @@ mod tests {
         assert_eq!(label("command_palette", "zh-CN"), "命令面板…");
     }
 
-    // ROADMAP.md v0.6 C2 join lines / reverse lines: the Edit > Line
+    // Join lines / reverse lines: the Edit > Line
     // Operations submenu's two new ids, pinned across all four languages --
     // same rationale as convert_leading_tabs_to_spaces/
     // convert_leading_spaces_to_tabs's dedicated tests above.
@@ -1601,7 +1601,7 @@ mod tests {
         assert_eq!(label("reverse_lines", "zh-CN"), "反转行");
     }
 
-    // ROADMAP.md v0.6 C3 sort variants: the Edit > Line Operations submenu's
+    // Sort variants: the Edit > Line Operations submenu's
     // two new ids, pinned across all four languages -- same rationale as
     // join_lines/reverse_lines's dedicated tests above.
     #[test]
@@ -1632,7 +1632,7 @@ mod tests {
         assert_eq!(label("sort_lines_numeric", "zh-CN"), "排序行（数值）");
     }
 
-    // ROADMAP.md v0.6 C4 clear recent files: the File menu's new
+    // Clear recent files: the File menu's new
     // "clear_recent_files" item id, pinned across all four languages --
     // same rationale as join_lines/reverse_lines's dedicated tests above.
     #[test]
@@ -1646,7 +1646,7 @@ mod tests {
         assert_eq!(label("clear_recent_files", "zh-CN"), "清除最近打开的文件");
     }
 
-    // ROADMAP.md v0.7 Track C go to matching bracket: the Edit menu's new
+    // Go to matching bracket: the Edit menu's new
     // "goto_matching_bracket" item id, pinned across all four languages --
     // same rationale as clear_recent_files's dedicated test above.
     #[test]
@@ -1660,7 +1660,7 @@ mod tests {
         assert_eq!(label("goto_matching_bracket", "zh-CN"), "跳转到匹配括号");
     }
 
-    // ROADMAP.md v0.7 Track C insert date/time: the Edit menu's new
+    // Insert date/time: the Edit menu's new
     // "insert_datetime" item id, pinned across all four languages -- same
     // rationale as goto_matching_bracket's dedicated test above.
     #[test]
@@ -1671,7 +1671,7 @@ mod tests {
         assert_eq!(label("insert_datetime", "zh-CN"), "插入日期时间");
     }
 
-    // ROADMAP.md v0.7 Track C find/replace in selection: the Edit menu's
+    // Find/replace in selection: the Edit menu's
     // new "replace_in_selection"/"replace_all_in_selection" item ids,
     // pinned across all four languages -- same rationale as
     // goto_matching_bracket's dedicated test above.
@@ -1703,7 +1703,7 @@ mod tests {
         );
     }
 
-    // ROADMAP.md D2 signing + auto-update: the File menu's new
+    // Signing + auto-update: the File menu's new
     // "check_for_updates" item id, pinned across all four languages --
     // same rationale as insert_datetime's dedicated test above.
     #[test]

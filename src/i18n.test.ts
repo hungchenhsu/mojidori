@@ -144,7 +144,7 @@ describe("t", () => {
     expect(t("statusbar.textStats", 1, 1, 1)).toBe("1 词、1 字符、1 行");
   });
 
-  // ROADMAP.md v0.4 Track A Unicode normalization [danger]: the
+  // Unicode normalization [danger]: the
   // representability warning's sample list is capped and deduplicated
   // (src-tauri/src/normalize.rs's SAMPLE_CAP / distinct-character
   // sampling) while its count never is — the message must never imply a

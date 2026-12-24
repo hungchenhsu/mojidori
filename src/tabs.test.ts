@@ -97,7 +97,7 @@ function stubRect(el: HTMLElement, left: number, width = 100): void {
   } as DOMRect);
 }
 
-// ROADMAP.md v0.4 Track C per-tab read-only mode: truncated (large-file
+// Per-tab read-only mode: truncated (large-file
 // preview) read-only can never be lifted; userReadOnly is the user's own
 // per-tab lock, layered independently on top of it. Exhaustive over the
 // 2x2 combination table since this is the single formula every read-only
@@ -122,7 +122,7 @@ describe("isEffectivelyReadOnly", () => {
   });
 });
 
-// ROADMAP.md D2, Codex re-review of PR #309: the update-install freeze's
+// Codex re-review of PR #309: the update-install freeze's
 // single collapse point (main.ts's blockedByReadOnly, guarding
 // runLineOperation/saveFlow — the same call sites isEffectivelyReadOnly
 // above already backs). Mirrors "insert_datetime / a line operation is
@@ -160,7 +160,7 @@ describe("canMutateDocument", () => {
   });
 });
 
-// ROADMAP.md D2, Codex re-review (3rd round) of PR #309: an async flow
+// Codex re-review (3rd round) of PR #309: an async flow
 // that already passed its *own* entry guard before the freeze started
 // (mojibake repair's wizard, Edit > Normalize's confirm/representability
 // round trips) must re-check mutability again at its actual apply point —
@@ -196,7 +196,7 @@ describe("canMutateDocument — async apply-after-freeze scenario", () => {
   });
 });
 
-// ROADMAP.md D2, Codex re-review (4th round) of PR #309: a third class of
+// Codex re-review (4th round) of PR #309: a third class of
 // missed entry point, alongside the menu/palette-dispatch and async-apply
 // ones the two describe blocks above cover — a synchronous status-bar
 // picker (main.ts's setLineEnding, showEncodingMenu's "Save with
@@ -700,7 +700,7 @@ describe("TabStore pointer drag-to-reorder", () => {
   });
 });
 
-// Tab context menu target-set math (ROADMAP.md Track C). Pure over a plain
+// Tab context menu target-set math. Pure over a plain
 // Doc[]/id — no TabStore/DOM needed, see tabs.ts's "Tab context menu
 // helpers" section.
 describe("idsOtherThan", () => {
@@ -756,7 +756,7 @@ describe("idsToTheRightOf", () => {
   });
 });
 
-// Batch-close abort semantics (ROADMAP.md Track C): "any one cancel stops
+// Batch-close abort semantics: "any one cancel stops
 // the rest of the batch." closeTab itself never throws on a cancelled
 // close (it just leaves the doc in place) — see tabs.ts's closeSequentially
 // doc comment — so these fakes model that exact contract: closeTab is a

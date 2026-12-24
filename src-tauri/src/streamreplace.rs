@@ -7,8 +7,7 @@
 //! writes to a same-directory temp file — atomically renamed over the
 //! original only once at least one replacement was made — so memory use
 //! stays flat (`O(CHUNK_BYTES)`) regardless of file size, and a crash or
-//! error mid-run can never leave a half-written file (Track B,
-//! ROADMAP.md).
+//! error mid-run can never leave a half-written file.
 //!
 //! `encoding` is the file's own on-disk encoding (the frontend passes the
 //! open document's already-detected `doc.encoding`) — used for both
@@ -38,8 +37,8 @@
 //!
 //! The per-chunk decode/encode primitives (`decode_chunk`/`encode_chunk`/
 //! `read_chunk`/`CHUNK_BYTES`) now live in `streamcodec.rs`, shared with
-//! `streamconvert.rs`'s streaming encoding-conversion command (ROADMAP.md
-//! v0.4 Track B) — extracted the same way `fsguard.rs` was pulled out of
+//! `streamconvert.rs`'s streaming encoding-conversion command — extracted the
+//! same way `fsguard.rs` was pulled out of
 //! this module for a second caller. Only the search/replace-specific
 //! looping and carry semantics (`run_replace_loop`, `replace_pass`) stay
 //! here.

@@ -8,7 +8,7 @@ session — human or agent, regardless of capability — should pick up the
 work. When this document and reality diverge, update this document in the
 same PR that changes course.
 
-Last full review: 2026-07-18; current state brought up to date 2026-12-23.
+Last full review: 2026-07-18; settled and outdated parts removed 2026-12-24.
 
 ---
 
@@ -39,10 +39,8 @@ as an afterthought. Here they are the identity. Feature decisions should be
 tested against the question: *does this make the editor more trustworthy or
 faster for text files, or is it IDE creep?*
 
-**Branding note:** The product's official name is **Mojidori** (decided
-2026-07-23, Decision Gate D1 — see §3/D1). "Plume" was the development
-codename used before the rename; do not use it in new outward-facing
-material.
+**Branding note:** the product is called **Mojidori**. "Plume" was its codename
+until 2026-07-23; do not use it in new outward-facing material.
 
 ## 2. Current state (verified 2026-12-23)
 
@@ -56,148 +54,50 @@ material.
   ROADMAP.md lists what stands between it and `v0.10.0-alpha.1`.
 - What each cycle and pass delivered is in
   [docs/archive/roadmap-completed-cycles.md](docs/archive/roadmap-completed-cycles.md).
-- **Repo is PUBLIC by explicit user decision (2026-07-15)**: the user
-  confirmed the earlier visibility flip was deliberate (public repos get
-  free Actions CI, and "it's about time"), overriding the original
-  keep-private-until-named gate. Consequence: D3 is now *partially*
-  entered out of order — D1 naming resolved 2026-07-23 (see §3/D1) and
-  macOS signing shipped in the v0.8 cycle (see §3/D2); the archive
-  purge and README pass are done too. The remaining hygiene item is
-  Windows signing, still undecided (§3/D2), outstanding
-  **post-publication** work tracked in §3/D3. The positioning red
-  lines (§5-S13) apply with full force now that every file is
-  outward-facing. Actions billing on the account remains unfixed but
-  moot while public.
-- Contributor onboarding docs live in `docs/dev-setup.md` (macOS +
-  Windows); pre-release tagging is delegated to the agent (final
-  releases remain user-gated).
-- Open decision gates: signing/updates (D2) — partially resolved in
-  the v0.8 cycle (macOS signing + notarization + auto-update pipeline
-  shipped; Windows signing still undecided, see §3/D2), distribution
-  (D4) — see §3. D1 (naming) resolved 2026-07-23 (Mojidori) — see
-  §3/D1. D3 (going public) was entered early by user decision on
-  2026-07-15; its remaining items are post-publication work, not a
-  gate (§3/D3).
+- The repository has been public since 2026-07-15, by explicit user decision.
+  Every file is outward-facing, so the positioning rules (§5-S13) apply to all
+  of them.
+- Pre-release tags and draft releases are delegated to the agent; publishing is
+  not.
+- Open decisions: Windows signing (§3/D2) and distribution (§3/D4).
 - Known operational constraints and dead ends live in
   [.claude/judgment-overlay.md](.claude/judgment-overlay.md); hard
   architectural constraints in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 3. Decision gates
 
-These are the four product-level decisions that block later phases. Each
-lists its options, the recommended default, and the concrete process. All
-four are **user decisions** — a working session prepares the material and
-proposes, but never decides unilaterally.
+Product-level decisions. All of them are **user decisions**: a working session
+prepares the material and proposes, but never decides. The full text of the
+settled ones is in
+[docs/archive/superseded-2026-12.md](docs/archive/superseded-2026-12.md).
 
 ### D1 — Official name
 
-**Status: DECIDED (2026-07-23).** The product's official name is
-**Mojidori**; domain, npm, and crates.io placeholders were claimed. The
-process and constraints below are kept for the record.
-
-**Blocks:** going public (D3), distribution (D4), signing identifiers (D2
-partially — bundle ID should be final before certificates are issued).
-
-**Constraints:**
-
-- Must not collide with the existing ActivityPub blogging platform named
-  Plume (joinplu.me) or any other active software product in an adjacent
-  category.
-- Works in both English and Traditional Chinese contexts; easy to say,
-  spell, and search for.
-- Availability needed: GitHub org/repo name, a domain (.app or .dev is
-  fine), and ideally the name is clean on crates.io/npm even if unused.
-- No trademark conflicts in the editor/developer-tool space (a
-  common-law-level search is enough at this scale; full trademark
-  registration is optional and deferred).
-
-**Process:**
-
-1. Generate 15–20 candidates (themes that have worked in discussion:
-   lightness/feathers, speed, clarity/text, CJK-friendly words).
-2. For each survivor of a taste filter, run the availability checklist:
-   GitHub search, crates.io, npm, a general web search, domain lookup.
-   Record results in a table — **never assert availability without an
-   actual lookup; unverified entries are marked "unchecked".**
-3. Present a shortlist of 3 with evidence; user picks.
-4. After the pick: rename the GitHub repo (old URLs redirect
-   automatically), update `productName`/window titles, and change the
-   bundle identifier. **Bundle-ID change consequence:** config dir,
-   window-state, session store, and file associations key off the
-   identifier — existing installs (currently just the developer's own
-   machines) will appear to reset. Ship a one-time config-migration step
-   or accept the reset explicitly in the release notes; do not let it
-   silently discard hot-exit backups.
-
-**Fallback:** if every good candidate is taken, prefer a two-word or
-coined name over shipping as "Plume". Shipping under the codename is a
-last resort and requires an explicit user sign-off on the collision risk.
+**Decided 2026-07-23: Mojidori.**
 
 ### D2 — Signing, notarization, and auto-update
 
-**Blocks:** frictionless installs, auto-update, serious distribution.
+**Done:** the updater keys, macOS signing and notarization, and the update
+check in the app. The private updater key also needs an offline backup that
+the user controls: losing it strands every installed copy on its version.
+Release tags from before the 2026-09 fix of the feed's ordering must not be
+published again (`.github/workflows/updater-json.yml`).
 
-Three independent pieces, cheapest first:
+**Open: Windows signing.** Windows builds ship unsigned, so SmartScreen warns
+on every install.
 
-1. **Updater keys (no cost, do first).** `tauri-plugin-updater` uses its
-   own minisign keypair, independent of OS code signing. Generate the
-   keypair, store the private key in a GitHub Actions secret **and** an
-   offline backup the user controls, embed the public key in
-   `tauri.conf.json`. Losing the private key strands every installed copy
-   on its current version — treat the backup as a hard requirement, not a
-   nicety.
-2. **macOS (user's primary platform).** Apple Developer Program
-   (US$99/year) → Developer ID Application certificate → `codesign` +
-   `notarytool` wired into the release workflow via GitHub secrets.
-   Without it, users must right-click-open or `xattr -cr` the app —
-   tolerable for private alpha, unacceptable for public release.
-3. **Windows.** Recommended path: Azure Trusted Signing (subscription,
-   ~US$10/month, requires identity validation) — it gives SmartScreen
-   reputation without the classic OV-cert reputation grind. Alternatives:
-   OV certificate (~US$100–300/year, SmartScreen warnings persist until
-   reputation accrues) or shipping unsigned with documented warnings.
-   Decide when D3 is in sight; not needed during private testing.
-
-**Recommended sequencing:** updater keys → auto-update feature behind them
-→ macOS signing → (at public release) Windows signing.
-
-**Status (release/feed verified 2026-10-03):** steps 1–2 implemented in
-the v0.8 cycle (PRs #307–#312) — updater keys, the signed/notarized
-macOS pipeline, and `tauri-plugin-updater` are in the codebase. Both
-`v0.8.0-alpha.1` and `v0.9.0-alpha.1` were published on 2026-07-28;
-the rolling `updater` feed is available and serves `0.9.0` (§2).
-The earlier missing-feed condition behind #330 is historical; feed
-availability alone does not prove a successful installed-client update.
-The feed workflow (`.github/workflows/updater-json.yml`) runs on
-`release: published`; #343 added serialization and monotonic version
-selection in PR #361. Tags cut before that fix still contain the older
-workflow, so re-publishing those tags does not gain the new protection.
-Future publication remains user-held. Step 3 (Windows signing) remains
-undecided; Windows builds ship unsigned for now.
+- Azure Trusted Signing: a subscription of roughly US$10 a month with identity
+  validation. Recommended. Check the current price and which countries it
+  accepts before deciding.
+- An OV certificate: roughly US$100–300 a year, and SmartScreen keeps warning
+  until the certificate has a reputation.
+- Stay unsigned and keep the instructions in the README.
 
 ### D3 — Going public
 
-**Status: entered early by explicit user decision (2026-07-15).** The
-repo is public; the original preconditions below are kept for the
-record but are now **post-publication work items**, not gates:
-
-1. D1 decided and applied — **resolved 2026-07-23** (Mojidori is the
-   official name; README updated accordingly, and the interim "Plume is
-   a working codename" notice referenced below has been retired).
-2. Repo hygiene sweep — archive material relocated out of the repo
-   (2026-07-15); README rewritten with an Install section and accuracy
-   pass (v0.5 H1); screenshots still pending.
-3. macOS signing — **done** (D2, shipped in the v0.8 cycle,
-   2026-07-23: signed + notarized release pipeline). Windows signing
-   remains undecided (D2), not required for this item.
-4. A tagged build in daily use — ongoing (alpha pre-releases are
-   published; the §7 versioning policy's original "first public tag is
-   v0.1.0-beta.1" plan was overtaken by events: the repo went public
-   mid-alpha, so alpha tags are public and the beta designation now
-   simply marks the first signed build).
-
-Publishing remains deliberately quiet-first; loud marketing is a
-separate, later user decision.
+**Done 2026-07-15**, by explicit user decision. Screenshots for the README are
+still missing. Publishing stays quiet; loud marketing is a separate, later user
+decision.
 
 ### D4 — Distribution channels
 
@@ -205,14 +105,14 @@ Staged; each stage only after the previous is stable:
 
 1. **GitHub Releases** (already working via the tag pipeline) — always the
    canonical source.
-2. **Homebrew cask** (macOS) — needs public repo + non-draft release;
-   straightforward PR to homebrew-cask once there's a stable tag.
+2. **Homebrew cask** (macOS) — a pull request to homebrew-cask once there is
+   a stable tag.
 3. **winget** (Windows) — needs a signed installer for a good experience;
    manifest PR to microsoft/winget-pkgs.
 4. **Deliberately skipped for now:** Mac App Store (sandboxing conflicts
    with "open any file anywhere" and file-association UX), Microsoft
    Store (revisit only if user demand appears), Linux repos (Tier 2 —
-   AppImage/deb artifacts exist from the pipeline; formal packaging is
+   the release pipeline builds nothing for Linux; packaging is
    community-welcome, not roadmap).
 
 ## 4. Phase plan
@@ -221,51 +121,19 @@ Phases gate on decisions and evidence, not dates. Each phase lists entry
 criteria, work, and exit criteria. Skipping a gate requires an explicit
 user decision recorded in this file.
 
-### P0 — Field testing (exited 2026-07-10 by user instruction)
-
-- **Entry:** alpha.7 installed on the user's machines. (Done.)
-- **Work:** use the editor for real daily tasks. Every friction point,
-  bug, or wish becomes a GitHub issue immediately, labeled `bug` /
-  `friction` / `idea` — unfiltered, low ceremony. Working sessions during
-  P0 do **not** invent features; they fix reported bugs and keep CI/deps
-  healthy (§7).
-- **Exit:** any of — (a) 2–4 weeks of real use accumulated, (b) ≥10
-  issues triaged, or (c) the user declares the phase done. Exit produces
-  a triage: issues sorted into "fix now", "v0.2 backlog" (§6), "won't
-  fix" — this triage, with the user, is what creates the next ROADMAP.
-
-### P1 — Identity and update infrastructure
-
-- **Entry:** P0 exit; user ready to spend on D2.
-- **Work:** D1 naming process; updater keys + auto-update implementation
-  (update check on launch + manual "Check for Updates" menu item,
-  never auto-install without consent); macOS signing + notarization in
-  CI; rename/bundle-ID migration.
-- **Exit:** a signed, notarized, auto-updating macOS build under the
-  final name that the user has installed via a normal double-click.
-
-### P2 — Public release
-
-- **Entry:** P1 exit.
-- **Work:** D3 checklist; README/screenshots; `v0.1.0-beta.1`; Homebrew
-  cask; Windows signing decision + winget if signed.
-- **Exit:** repo public, beta tagged, at least one distribution channel
-  beyond GitHub Releases live.
+P0 (field testing), P1 (name, signing, updates), and P2 (public release) are
+behind us, apart from what D2 and D4 leave open.
 
 ### P3 — feature cycles (current phase; recurring)
 
 - **Entry:** a user-approved backlog (promoted from §6 into ROADMAP.md
-  as checkboxes). *(Cycles v0.2 through v0.6 all entered this way —
-  v0.2/v0.3 by in-session approval, v0.4 onward under a standing user
-  delegation with post-merge review; full per-cycle records in
-  [docs/archive/roadmap-completed-cycles.md](docs/archive/roadmap-completed-cycles.md).)*
+  as checkboxes).
 - **Work:** normal feature PRs under the existing Definition of Done.
   One coherent item per PR; danger domains get the full treatment
   (§5-S1 discipline even without an incident).
-- **Exit:** backlog empty or user pauses again — then loop back to a
-  P0-style usage period, except that defects are fixed right away instead
-  of being filed as issues. This build→use→triage loop is the permanent
-  operating rhythm, not a one-off.
+- **Exit:** backlog empty or user pauses again — then a period of daily
+  use, with defects fixed right away instead of being filed as issues. This
+  build→use→triage loop is the permanent operating rhythm, not a one-off.
 
 ### P4 — Sustain / 1.0
 
@@ -273,8 +141,7 @@ user decision recorded in this file.
   incidents; signed on both Tier-1 platforms; auto-update proven through
   at least two real update cycles; public issues triaged within a week.
 - **Sustain mode work:** dependency cadence (§7), upstream watching
-  (Tauri 2.x, CodeMirror 6, encoding_rs, chardetng), community PR review
-  once public.
+  (Tauri 2.x, CodeMirror 6, encoding_rs, chardetng), community PR review.
 
 ## 5. Scenario playbook
 
@@ -285,8 +152,9 @@ sessions should scan this list before improvising.
 encoding round-trip, atomic write). This outranks everything. Freeze
 feature work. Branch from the latest release tag, reproduce with a
 failing test *first*, fix, add a regression + round-trip test, run the
-full verification matrix, ship a hotfix release immediately (alpha.N+1 —
-user confirms the publish). Post-mortem sentence goes into the judgment
+full verification matrix, ship a hotfix release immediately (user confirms
+the publish). It needs a higher app version (`0.N.1`), or installed copies
+won't be offered it (§7). Post-mortem sentence goes into the judgment
 overlay's dead-ends/danger list.
 
 **S2 — App fails to launch after a change.** Suspect startup-order issues
@@ -298,19 +166,13 @@ needed.
 **S3 — Field testing stalls (user isn't reaching for the editor).** That
 itself is the finding. Don't push features; run a friction audit instead:
 what tool won, for which task, and why (speed? a missing capability? a
-default?). The audit's answers — not brainstorming — seed the v0.2
+default?). The audit's answers — not brainstorming — seed the next
 backlog. If the honest answer is "no daily niche", the fallback position
-is: keep it as a personal encoding-first utility, skip P2 marketing
+is: keep it as a personal encoding-first utility, skip marketing
 ambitions, and keep maintenance cost near zero. That is a valid end state,
 not a failure.
 
-**S4 — Naming candidates all collide (D1).** Move to coined/two-word
-names. Do not ship publicly as "Plume" without explicit user sign-off.
-
-**S5 — User declines signing costs (D2).** Ship unsigned with honest
-install instructions (right-click-open on macOS; SmartScreen "More info →
-Run anyway" on Windows) documented in the README. Auto-update via updater
-keys still works unsigned. Revisit when adoption justifies the spend.
+**S4, S5 — (retired.)** The name is settled, and signing is covered in D2.
 
 **S6 — Upstream breaking change (Tauri, a Tauri plugin, CodeMirror).**
 Policy: patch updates monthly in a routine chore PR; minor updates
@@ -319,13 +181,11 @@ quarterly; major updates get a dedicated PR with a full manual pass on
 prefer vendoring the minimal needed code over adding a new dependency
 (bundle size and startup time are features).
 
-**S7 — (retired 2026-07-10.)** The `time`/cookie pin this scenario
-tracked was resolved and removed; `time` floats normally. Number kept so
-S8+ references stay stable.
+**S7 — (retired 2026-07-10.)**
 
 **S8 — CodeMirror hits a wall** (performance, a needed capability, or
-maintenance risk). The editor surface is swappable by design —
-`src/editor.ts` is the only module importing CodeMirror. Evaluate
+maintenance risk). The editor surface is swappable by design: only
+`src/editor.ts` and `src/editor-theme.ts` import CodeMirror. Evaluate
 alternatives behind that boundary. Writing our own editor engine remains
 a hard non-goal regardless of frustration level.
 
@@ -344,7 +204,7 @@ diagnostics, faster cold start), not by widening scope into §9 territory.
 [ROADMAP.md](ROADMAP.md), [ARCHITECTURE.md](ARCHITECTURE.md), and the
 judgment overlay are the contract that makes weaker sessions safe. Rules
 of engagement for a constrained session: (a) read §8 and follow it
-literally; (b) prefer small Tier-1 backlog items and bug fixes with
+literally; (b) prefer small backlog items and bug fixes with
 existing test patterns to copy; (c) never touch danger domains (save
 path, encoding round-trip, IPC boundary, large-file offsets) without a
 failing-test-first workflow and adversarial review; (d) when judgment
@@ -362,7 +222,7 @@ recorded in the PR body.
 **S13 — Anything outward-facing is about to be written** (README, release
 notes, store listings, announcements). Check the positioning constraints
 in the project memory/overlay before publishing: no competitor
-comparisons naming specific products, and the codename rule (D1). When
+comparisons naming specific products, and the codename rule (§1). When
 in doubt, describe what the product *is*, never what it is *against*.
 
 **S14 — A release must be yanked** (bad build shipped). GitHub Releases:
@@ -374,61 +234,27 @@ notes. All of this is Red-tier: user confirms each step.
 ## 6. Feature backlog (pre-triage)
 
 Candidate pool for future cycles. **Nothing here is committed** — user
-triage promotes items into ROADMAP.md. *(2026-07-11: the v0.3 tracks —
-encoding tools, large files, editing comfort, release & community — were
-proposed and approved directly in-session; see
-[the archive](docs/archive/roadmap-completed-cycles.md).)* Tiers reflect autonomy
-required, not value.
+triage promotes items into ROADMAP.md.
 
-### Tier 1 — safe for any competent session (small, testable, no design debate)
-
-*All six promoted into ROADMAP.md on 2026-07-10 (user approval).*
-
-| Candidate | Why it fits | Acceptance sketch |
-| --- | --- | --- |
-| Show invisibles toggle (spaces / tabs / EOL marks) | Encoding-first identity: seeing what's really in the file | View-menu toggle, persisted pref; CM6 built-in highlighters; both platforms |
-| Hex/bytes preview for undecodable files | Turns decode-error surfacing into a diagnosis tool | Read-only bytes view offered from the decode-warning UI; Rust supplies hex dump; no editing |
-| Per-extension default encoding | Users with legacy-encoding workflows have per-filetype habits | Prefs table ext→encoding; detection still wins when confident; round-trip tests |
-| Find/replace history | Daily-driver ergonomics | Per-session or persisted history dropdown; vitest for the store |
-| Startup-time budget test | Pillar 2 needs a regression guard | Scripted cold-start measurement; CI-friendly threshold or at least a tracked number |
-| Encoding-detection diagnostics ("why was this detected as X?") | Trust through transparency | Status-bar popup shows the evidence behind the detection (BOM found, chardetng verdict) |
-
-### Tier 2 — needs a design conversation with the user first
+### Needs a design conversation with the user first
 
 - **Multi-window** (session model, hot-exit interaction, menu focus —
   known to need discussion since 2026-06).
-- **UI i18n** — *promoted 2026-07-10* (zh-TW first; resolved: no runtime
-  dependency, lightweight typed dictionary module; covers native menus).
-- **Custom themes / theme import** — *promoted 2026-07-10 as built-in
-  themes only*, capped at a few good built-ins + CSS variables; no
-  import.
 - **Autosave-to-disk option** — *declined 2026-07-10* (hot exit already
   protects against loss); revisit only on user request.
 
-### Tier 3 — blocked on decision gates or infrastructure
+### Settled
 
-- **Auto-update** — *implemented in the v0.8 cycle*
-  (`tauri-plugin-updater`, silent startup check + manual "Check for
-  Updates"); no longer blocked on D2 step 1. The published update feed
-  serves `0.9.0` as verified on 2026-10-03 (§2, §3/D2); installed-client
-  update acceptance remains a separate check.
 - **Crash reporting / telemetry** — default stance: **none**. "No
   telemetry" is a feature consistent with the trust pillar; revisit only
   if the user explicitly wants opt-in diagnostics.
 
-### Graduated (done, kept for reference)
-
-Everything in the completed-cycle records
-([docs/archive/roadmap-completed-cycles.md](docs/archive/roadmap-completed-cycles.md)):
-MVP, large-file phases 1–2c, find-in-files with regex, hot exit, atomic
-saves, session/cursor/window persistence, printing, zoom, word wrap.
-
 ## 7. Engineering policies
 
-**Versioning.** `v0.1.0-alpha.N` while private; first public tag is
-`v0.1.0-beta.1`; `v0.1.0` stable when beta feedback settles; then semver
-minor per feature cycle (`v0.2.0`, …); `v1.0.0` per the P4 criteria.
-Breaking config-format changes bump minor at least and must migrate, not
+**Versioning.** One minor version per feature cycle, tagged
+`v0.N.0-alpha.1`; `v1.0.0` per the P4 criteria. The app itself carries the
+plain version (`0.N.0`), so two alphas of the same version never update to each
+other. Breaking config-format changes bump minor at least and must migrate, not
 discard, user state.
 
 **Release checklist** (every tag, no exceptions):
@@ -437,7 +263,8 @@ discard, user state.
    `tauri.conf.json` + `package.json` + `Cargo.toml` consistently.
 2. Full verification matrix green, on CI or locally (the judgment overlay
    §2 table).
-3. Tag push → pipeline produces the draft release with all six installers.
+3. Tag push → pipeline produces the draft release: a `.dmg` for each Mac
+   architecture, an `.exe` and an `.msi` for Windows, and the updater files.
 4. Manual smoke on **both** Tier-1 platforms: launch; open a UTF-8, a
    Big5, and a >10 MB file; edit + save + reopen (round-trip intact);
    hot-exit kill-and-restore; check menus and shortcuts.
@@ -449,9 +276,8 @@ discard, user state.
    primary machine.
 
 **Dependency cadence.** Monthly chore PR: `cargo update` + `npm update`
-patch-level; quarterly
-minor-level; majors per §5-S6. Any dependency *addition* still requires
-strong justification (CLAUDE.md hard constraint).
+patch-level; quarterly minor-level; majors per §5-S6. Any dependency
+*addition* still requires strong justification (CLAUDE.md hard constraint).
 
 **Quality gates.** The Definition of Done in CLAUDE.md is the floor,
 never waived. Additions from hard experience: startup smoke test for
@@ -471,8 +297,7 @@ Decision tree for any future working session opening this repo:
    project memory index. Do not start work before knowing which phase
    (§4) is active.
 2. **Explicit user instruction?** Do that. It overrides phase defaults.
-3. **Otherwise, is a phase gate satisfied?** (P0 exit evidence in the
-   issue tracker; a decision gate resolved in this file.) Prepare the
+3. **Otherwise, is a phase or decision gate satisfied?** Prepare the
    next phase's proposal for the user — preparation is autonomous,
    decisions are not.
 4. **Otherwise, is there an open `bug` issue?** Fix the top one under

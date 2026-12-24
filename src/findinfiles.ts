@@ -1,5 +1,5 @@
 // Find-in-files panel: pick a folder, type a query, click a result to jump.
-// Also hosts replace-in-files (ROADMAP.md v0.5 Track S): an optional
+// Also hosts replace-in-files: an optional
 // replacement field + "Replace in Files…" button below the search
 // controls. Leaving the replacement field empty and never clicking that
 // button is exactly the pre-existing find-in-files flow above, byte for
@@ -140,7 +140,7 @@ export function showFindInFiles(
   controls.appendChild(regexLabel);
   panel.appendChild(controls);
 
-  // Replace-in-files controls (ROADMAP.md v0.5 Track S): a second row below
+  // Replace-in-files controls: a second row below
   // the search controls, sharing this same query/case/regex state. Never
   // touched, never rendered differently, when the user only ever uses plain
   // find above.

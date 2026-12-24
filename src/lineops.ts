@@ -1,5 +1,5 @@
-// Pure line-oriented text transforms for the Edit > Line Operations menu
-// (ROADMAP.md Track C), plus `lineSpanForSelection`, the pure selection-
+// Pure line-oriented text transforms for the Edit > Line Operations menu,
+// plus `lineSpanForSelection`, the pure selection-
 // boundary math `EditorHandle.transformLines` needs before it can call
 // them. Nothing here touches CodeMirror or the DOM, so all of it is
 // unit-testable without a WebView (see lineops.test.ts) and reusable from
@@ -35,8 +35,8 @@ function splitLines(text: string): { lines: string[]; trailingNewline: boolean }
 
 /** Inverse of `splitLines`: rejoin a line array, restoring a trailing
  *  newline only when the original text had one. Named distinctly from the
- *  `joinLines` Edit > Line Operations transform below (ROADMAP.md v0.6
- *  C2) — that one merges a line array down to a single line's worth of
+ *  `joinLines` Edit > Line Operations transform below — that one merges a
+ *  line array down to a single line's worth of
  *  *content*; this one is the plain structural inverse of `splitLines`,
  *  unrelated to the Join Lines feature beyond sharing an English verb. */
 function linesToText(lines: readonly string[], trailingNewline: boolean): string {
@@ -89,7 +89,7 @@ export function sortLines(text: string): string {
 
 /**
  * Sort lines case-insensitively (Edit > Line Operations' "Sort Lines
- * (Case-Insensitive)", ROADMAP.md v0.6 C3): the same `compareCodePoints`
+ * (Case-Insensitive)"): the same `compareCodePoints`
  * comparison `sortLines` above uses — locale-independent and deterministic
  * across platforms, unlike `localeCompare` (see `compareCodePoints`'s own
  * doc comment) — applied to each line's `toLowerCase()` form instead of the
@@ -165,7 +165,7 @@ function compareNumbers(a: number, b: number): number {
 
 /**
  * Sort lines by the first number embedded in each (Edit > Line Operations'
- * "Sort Lines (Numeric)", ROADMAP.md v0.6 C3) — see `firstNumberKey` for
+ * "Sort Lines (Numeric)") — see `firstNumberKey` for
  * the exact extraction rule. Lines with no number at all sort after every
  * line that has one; among lines that extract the same key (equal numbers,
  * or two number-less lines), `compareNumbers` returns exactly `0` so
@@ -201,7 +201,7 @@ export function uniqueLines(text: string): string {
 
 /**
  * Reverse the order of the lines in the given text — Edit > Line
- * Operations' "Reverse Lines" (ROADMAP.md v0.6 C2). No-selection scope
+ * Operations' "Reverse Lines". No-selection scope
  * follows the same "no selection = whole document" convention `sortLines`/
  * `uniqueLines` above already use (via `EditorHandle.transformLines` in
  * editor.ts), so this is a plain `splitLines`/`linesToText` transform with
@@ -221,8 +221,8 @@ export function reverseLines(text: string): string {
 /**
  * Trailing space/tab run at a line's end. Shared by `trimTrailingWhitespace`
  * (whole-string `String.replace`) and `trailingWhitespaceSpans` below
- * (position-tracking variant for editor.ts's save-time trim, ROADMAP.md v0.7
- * Track C) so the two can never disagree about what counts as trailing
+ * (position-tracking variant for editor.ts's save-time trim) so the two can
+ * never disagree about what counts as trailing
  * whitespace to strip. Deliberately excludes `\r` — see
  * `trimTrailingWhitespace`'s own doc comment for why.
  */
@@ -247,8 +247,8 @@ export function trimTrailingWhitespace(text: string): string {
  * Character-offset `[from, to)` spans of every line's trailing space/tab run
  * in `text` — the position-tracking counterpart of `trimTrailingWhitespace`
  * above (same `TRAILING_WHITESPACE` rule, so the two can never disagree
- * about what to strip), built for editor.ts's save-time trim (ROADMAP.md
- * v0.7 Track C, "trim trailing whitespace on save").
+ * about what to strip), built for editor.ts's save-time trim ("trim trailing
+ * whitespace on save").
  *
  * A CM6 transaction needs precise per-line `{from, to}` deletions rather
  * than a single whole-document replace (the way `EditorHandle.replaceContent`
@@ -286,7 +286,7 @@ export function trailingWhitespaceSpans(text: string): { from: number; to: numbe
 
 /**
  * Merge every line in the given text into a single line — Edit > Line
- * Operations' "Join Lines" (ROADMAP.md v0.6 C2). Mainstream editor
+ * Operations' "Join Lines". Mainstream editor
  * convention (VS Code, Sublime Text, Emacs): each subsequent line's
  * *leading* whitespace is stripped and the lines are rejoined with exactly
  * one space between them, so neither the removed newline nor whatever
@@ -349,8 +349,8 @@ export function lowerCase(text: string): string {
  * at U+FF04, so no separate currency-symbol case is needed) to their plain
  * ASCII equivalents, and the ideographic space (U+3000, CJK's full-width
  * space) to a plain ASCII space (U+0020). This is the conventional
- * CJK-input-method "convert to half-width" operation (ROADMAP.md v0.4
- * Track A). Deliberately narrow: halfwidth katakana (U+FF61-FF9F -- a
+ * CJK-input-method "convert to half-width" operation. Deliberately narrow:
+ * halfwidth katakana (U+FF61-FF9F -- a
  * *different* Unicode block, already called "half-width" for an unrelated
  * reason) and every other character (CJK ideographs, tabs, newlines, plain
  * ASCII space) pass through unchanged, which is what makes this the exact
@@ -448,7 +448,7 @@ function expandLeadingIndentToSpaces(line: string, width: number): string {
 /**
  * Convert leading tabs (or a leading run mixing tabs and spaces) to spaces
  * throughout `text`, at `width` spaces per tab stop. Edit > Line
- * Operations' "Convert Leading Tabs to Spaces" (ROADMAP.md v0.4 Track C);
+ * Operations' "Convert Leading Tabs to Spaces";
  * `width` is the buffer's current effective tab width (CM6's own
  * `EditorState.tabSize`, itself driven by indentdetect.ts's detection — see
  * editor.ts `EditorHandle.setIndentation`), not necessarily 4. See
@@ -490,8 +490,8 @@ function collapseLeadingIndentToTabs(line: string, width: number): string {
  * Convert leading spaces (or a leading run mixing spaces and tabs) to tabs
  * throughout `text`, grouping every `width` columns of leading indentation
  * into one tab and keeping any remaining (less-than-`width`) columns as
- * spaces. Edit > Line Operations' "Convert Leading Spaces to Tabs"
- * (ROADMAP.md v0.4 Track C); `width` is the buffer's current effective tab
+ * spaces. Edit > Line Operations' "Convert Leading Spaces to Tabs"; `width`
+ * is the buffer's current effective tab
  * width, same as `convertLeadingTabsToSpaces`. Round-trips with
  * `convertLeadingTabsToSpaces` at the same width whenever the original
  * leading whitespace was already a whole number of `width`-column groups

@@ -34,8 +34,8 @@ export interface Doc {
    *  distinct from — and cannot be lifted by — `userReadOnly` below: see
    *  `isEffectivelyReadOnly`. */
   truncated: boolean;
-  /** User-toggled per-tab read-only lock (View menu; ROADMAP.md v0.4 Track
-   *  C), independent of `truncated`: a small/normal document the user wants
+  /** User-toggled per-tab read-only lock (View menu), independent of
+   *  `truncated`: a small/normal document the user wants
    *  to guard against accidental edits (e.g. while reading a log). Unlike
    *  `truncated`, this can be freely toggled back off. Persisted in the
    *  session (see collectSession/restoreSession in main.ts) so a locked tab
@@ -66,7 +66,7 @@ export interface Doc {
   windowStartLine: number | null;
   /** Bookmarked absolute (1-based) line numbers, sorted ascending. Small
    *  (non-truncated) docs use these directly as buffer line numbers.
-   *  Session-local only — never persisted (see ROADMAP.md Track B). */
+   *  Session-local only — never persisted. */
   bookmarks: number[];
   /** Monotonically increasing per-doc counter (never reset), bumped by
    *  every chunk-window-mutating operation before issuing its IPC call(s)
@@ -167,8 +167,8 @@ export interface Doc {
    *  drift verdict for the old baseline says nothing about the new one. */
   byteDriftChecked: boolean;
   /** Set once a reload attempt's own openDocument fetch has failed AND a
-   *  follow-up documentMetadata(path) re-check also failed (ROADMAP.md
-   *  v0.7 Track V "external delete/rename visibility" — see main.ts's
+   *  follow-up documentMetadata(path) re-check also failed ("external
+   *  delete/rename visibility" — see main.ts's
    *  markMissingIfConfirmed and missingondisk.ts's isConfirmedMissing).
    *  Before this flag existed, that same double failure was swallowed by
    *  fetchAndApplyReload/reevaluateReload's bare catch with zero UI
@@ -206,7 +206,7 @@ export interface Doc {
   buffer: EditorBuffer;
 }
 
-/** Effective read-only state (ROADMAP.md v0.4 Track C): a large-file
+/** Effective read-only state: a large-file
  *  truncated preview is always read-only and that can never be lifted;
  *  `userReadOnly` is the user's own per-tab lock, layered on top of it
  *  independently. This is the single formula every read-only enforcement
@@ -223,8 +223,8 @@ export function isEffectivelyReadOnly(doc: Pick<Doc, "truncated" | "userReadOnly
 
 /**
  * Whether `doc` may be mutated right now — `isEffectivelyReadOnly` above,
- * plus the app-wide "an update is being installed" freeze (ROADMAP.md D2,
- * Codex re-review of PR #309: main.ts's `updateFreezeActive`, held for the
+ * plus the app-wide "an update is being installed" freeze (Codex re-review of
+ * PR #309: main.ts's `updateFreezeActive`, held for the
  * flush-through-install span around src/updater.ts's `promptAndInstall` —
  * see `UpdaterDeps.freezeForUpdate`'s doc comment there for the keystroke
  * race this closes). This is the single collapse point every mutating
@@ -257,7 +257,7 @@ export interface TabEvents {
   onReorder(): void;
   /** Right-click (contextmenu) on a tab — main.ts opens the tab context
    *  menu (Close Others / Close Tabs to the Right / Copy Path / Reveal in
-   *  Finder(Explorer), ROADMAP.md Track C) anchored at `tab`, targeting
+   *  Finder(Explorer)) anchored at `tab`, targeting
    *  `id` regardless of which tab happens to be active. Independent of the
    *  pointerdown/pointerup drag-or-select machinery below: a right-click's
    *  own pointerdown already arms (and, on release, resolves as a select
@@ -559,7 +559,7 @@ export class TabStore {
       drag.dragging = true;
       // Visual feedback: the dragged tab itself lifts and follows the
       // pointer (translateX below, every move) rather than a separate
-      // placeholder element — minimal viable per ROADMAP, reusing
+      // placeholder element — kept minimal, reusing
       // styles.css's existing elevation token (see .tab-dragging).
       drag.el.classList.add("tab-dragging");
     }
@@ -648,7 +648,7 @@ export class TabStore {
   }
 }
 
-// ---- Tab context menu helpers (ROADMAP.md Track C "Tab context menu") ----
+// ---- Tab context menu helpers ("Tab context menu") ----
 // Pure id-set/ordering logic, kept separate from main.ts's showTabContextMenu
 // (which owns the actual closeTab/clipboard/reveal side effects) so the
 // target-set math and the batch abort semantics are unit-testable without a

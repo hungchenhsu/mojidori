@@ -1,5 +1,5 @@
 // Unicode normalization: pure detection and impact-analysis helpers for
-// Edit > Normalize to NFC/NFD (ROADMAP.md v0.4 Track A) [danger]. Split from
+// Edit > Normalize to NFC/NFD [danger]. Split from
 // the CM6 plumbing in editor.ts's `isNonNfcOf` (mirrors textstats.ts's own
 // module-doc rationale): this file only knows about strings and iterables
 // of strings, so it is unit-testable without a WebView (see
@@ -247,7 +247,7 @@ function splitIntoSequences(text: string): string[] {
  * Count how many normalization-boundary sequences actually differ between
  * `original` and `normalized` (expected to be `original.normalize(form)`
  * for some form — see `planNormalization`) — the "N sequences will change"
- * figure shown in the Normalize confirm dialog (ROADMAP.md v0.4 Track A),
+ * figure shown in the Normalize confirm dialog,
  * deliberately not a raw code-point diff count: composition/decomposition
  * changes how many *code points* encode one user-perceived character (NFD
  * splits "é" U+00E9 into "e" + U+0301, one code point becoming two), so a
@@ -299,8 +299,8 @@ export interface NormalizePlan {
 }
 
 /**
- * The pure decision part of Edit > Normalize to NFC/NFD (ROADMAP.md v0.4
- * Track A): normalize `text` to `form` and report whether anything actually
+ * The pure decision part of Edit > Normalize to NFC/NFD: normalize `text` to
+ * `form` and report whether anything actually
  * changed (a no-op run, like the existing sort/trim/case-conversion Line
  * Operations, should apply nothing and show no dialog — see main.ts's
  * `runNormalizeFlow`) plus how many combining-character sequences differ,

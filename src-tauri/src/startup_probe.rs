@@ -1,4 +1,4 @@
-//! Cold-start latency probe (ROADMAP v0.2: "Startup-time budget test").
+//! Cold-start latency probe ("Startup-time budget test").
 //!
 //! Activated only when the `MOJIDORI_STARTUP_PROBE` environment variable is
 //! set. In that mode: the frontend invokes [`report_startup_ready`] once

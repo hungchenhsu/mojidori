@@ -79,7 +79,7 @@ describe("sortLines", () => {
   });
 });
 
-// ROADMAP.md v0.6 C3: Edit > Line Operations' "Sort Lines
+// Edit > Line Operations' "Sort Lines
 // (Case-Insensitive)". Same family as sortLines above -- deterministic
 // compareCodePoints, not localeCompare -- applied to each line's
 // toLowerCase() form instead of the line itself.
@@ -127,7 +127,7 @@ describe("sortLinesCaseInsensitive", () => {
   });
 });
 
-// ROADMAP.md v0.6 C3: Edit > Line Operations' "Sort Lines (Numeric)".
+// Edit > Line Operations' "Sort Lines (Numeric)".
 // Sorts by the first embedded number in each line (-?\d+(?:\.\d+)?,
 // leftmost match), not the line's text. Lines with no number at all sort
 // after every line that has one; ties (equal numbers, or two number-less
@@ -247,7 +247,7 @@ describe("uniqueLines", () => {
   });
 });
 
-// ROADMAP.md v0.6 C2: Edit > Line Operations' "Reverse Lines". No-selection
+// Edit > Line Operations' "Reverse Lines". No-selection
 // scope follows sort/unique's own existing "no selection = whole document"
 // convention (via editor.ts's transformLines), so this is a plain
 // splitLines/linesToText transform exactly like sortLines/uniqueLines above
@@ -331,7 +331,7 @@ describe("trimTrailingWhitespace", () => {
   });
 });
 
-// ROADMAP.md v0.7 Track C "trim trailing whitespace on save": the
+// "trim trailing whitespace on save": the
 // position-tracking counterpart of trimTrailingWhitespace above, which
 // editor.ts's save-time trim needs to build a precise multi-range CM6
 // transaction instead of a whole-document replace (see its own doc comment
@@ -410,7 +410,7 @@ describe("trailingWhitespaceSpans", () => {
   });
 });
 
-// ROADMAP.md v0.6 C2: Edit > Line Operations' "Join Lines". Only the
+// Edit > Line Operations' "Join Lines". Only the
 // text-merging rule lives here -- deciding *which* lines make up the given
 // span (the selection line-expanded, or the cursor's line plus the next one
 // when there is no selection) is editor.ts's joinLinesSpanInDoc, not this
@@ -526,7 +526,7 @@ describe("lowerCase", () => {
   });
 });
 
-// ROADMAP.md v0.4 Track A: Edit > Line Operations' "Convert to Full-width" /
+// Edit > Line Operations' "Convert to Full-width" /
 // "Convert to Half-width". Scope is deliberately narrow: only the Fullwidth
 // Forms block's ASCII-mapped range (U+FF01-FF5E, a fixed +0xFEE0 offset from
 // ASCII U+0021-007E) and the ideographic space (U+3000 <-> U+0020) convert.
@@ -670,7 +670,7 @@ describe("toHalfWidth / toFullWidth bijection", () => {
   });
 });
 
-// ROADMAP.md v0.4 Track C indentation tools: Edit > Line Operations'
+// Indentation tools: Edit > Line Operations'
 // "Convert Leading Tabs to Spaces" / "Convert Leading Spaces to Tabs".
 // Both only ever touch a line's *leading* whitespace run (the indentation),
 // stopping at the first non-whitespace character — interior and trailing

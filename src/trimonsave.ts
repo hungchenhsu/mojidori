@@ -1,5 +1,5 @@
-// Save-time trim-trailing-whitespace gate (ROADMAP.md v0.7 Track C,
-// adversarial-review addition). main.ts's runSaveFlow is wired directly
+// Save-time trim-trailing-whitespace gate (adversarial-review addition).
+// main.ts's runSaveFlow is wired directly
 // into the DOM/editor/IPC and isn't unit-testable on its own (see
 // savemutex.ts/savecompletion.ts's own header comments for the same
 // reasoning) — this is that flow's own tiny decision table, pulled out so

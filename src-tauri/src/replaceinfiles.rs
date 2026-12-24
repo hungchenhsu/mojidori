@@ -1,4 +1,4 @@
-//! Find/replace across every file in a folder (ROADMAP.md v0.5 Track S),
+//! Find/replace across every file in a folder,
 //! built as a dry-run scan + selective execute two-phase flow: the frontend
 //! calls [`scan_replace_in_folder`] first (nothing on disk changes), the
 //! user checks off which reported files to touch, then

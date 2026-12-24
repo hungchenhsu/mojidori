@@ -1,12 +1,11 @@
-// ROADMAP.md v0.7 Track C stretch: Edit menu / Command Palette "Insert
+// Edit menu / Command Palette "Insert
 // Date/Time" (menu.rs's insert_datetime id, main.ts's dispatchMenuCommand,
 // editor.ts's insertTextAtCursor). This module owns only the formatting —
 // a pure function, unit-testable without a live EditorView, same reasoning
 // as lineops.ts's transforms.
 //
 // No custom format preference: the spec is deliberately narrow (a single
-// standard, locale-appropriate rendering), not a strftime-style picker —
-// see ROADMAP.md's own item text.
+// standard, locale-appropriate rendering), not a strftime-style picker.
 
 import type { Locale } from "./i18n";
 
