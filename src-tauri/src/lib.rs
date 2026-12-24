@@ -117,6 +117,76 @@ fn existing_paths_from_args<I: Iterator<Item = String>>(args: I) -> Vec<String> 
     existing_paths_from_args_in(args, &cwd)
 }
 
+/// Focus the window, also when it is minimized or its app is hidden:
+/// `set_focus` alone leaves those where they are.
+fn bring_to_front<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) {
+    // Only when needed, because on Windows this also ends maximized.
+    if window.is_minimized().unwrap_or(false) {
+        let _ = window.unminimize();
+    }
+    let _ = window.show();
+    let _ = window.set_focus();
+}
+
+/// Attach the menu without changing how much room the window has inside. On
+/// Windows the menu bar takes its height from the content, and the window
+/// got its remembered size before the menu exists. That smaller content
+/// height was remembered next, so the window shrank with every start.
+fn set_menu_keeping_size<R: tauri::Runtime>(app: &tauri::App<R>) -> tauri::Result<()> {
+    let menu = menu::build(app.handle())?;
+    #[cfg(target_os = "windows")]
+    {
+        use tauri::Manager;
+        let window = app.get_webview_window("main");
+        // The size to keep is the one to go back to, not the maximized one.
+        let maximized = window
+            .as_ref()
+            .is_some_and(|w| w.is_maximized().unwrap_or(false));
+        if let (Some(window), true) = (&window, maximized) {
+            let _ = window.unmaximize();
+        }
+        let size = window.as_ref().and_then(|w| w.inner_size().ok());
+        app.set_menu(menu)?;
+        // A window of the wrong size is no reason not to start.
+        if let (Some(window), Some(size)) = (window, size) {
+            if !window.is_fullscreen().unwrap_or(false) {
+                let _ = window.set_size(tauri::PhysicalSize {
+                    height: height_with_menu(&window, size.height),
+                    ..size
+                });
+            }
+            if maximized {
+                let _ = window.maximize();
+            }
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    app.set_menu(menu)?;
+    Ok(())
+}
+
+/// The height that gives the menu bar's share back to the content, as far as
+/// there is room above the taskbar.
+#[cfg(target_os = "windows")]
+fn height_with_menu<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>, before: u32) -> u32 {
+    let (Ok(now), Ok(top), Ok(Some(monitor))) = (
+        window.inner_size(),
+        window.inner_position(),
+        window.current_monitor(),
+    ) else {
+        return before;
+    };
+    let area = monitor.work_area();
+    let screen_bottom = area.position.y + area.size.height as i32;
+    grown_height(now.height, before, screen_bottom - top.y)
+}
+
+/// `before`, but no more than fits in `room`, and never less than `now`.
+#[cfg(any(target_os = "windows", test))]
+fn grown_height(now: u32, before: u32, room: i32) -> u32 {
+    before.min(u32::try_from(room).unwrap_or(0)).max(now)
+}
+
 /// What to do when *some other* launch of this app (forwarded to us
 /// instead of becoming its own instance) reports its argv/cwd: focus the
 /// existing window, resolve any file paths it was given against *its*
@@ -137,7 +207,7 @@ fn handle_single_instance_launch<R: tauri::Runtime, I: Iterator<Item = String>>(
 ) {
     use tauri::Manager;
     if let Some(window) = app.get_webview_window("main") {
-        let _ = window.set_focus();
+        bring_to_front(&window);
     }
     let paths = existing_paths_from_args_in(argv, std::path::Path::new(cwd));
     if !paths.is_empty() {
@@ -1538,7 +1608,7 @@ pub fn run() {
             // Built in setup (not Builder::menu) because the menu reads
             // preferences via app.path(), which is unavailable until the
             // path resolver state is managed.
-            app.set_menu(menu::build(app.handle())?)?;
+            set_menu_keeping_size(app)?;
             // The lock was won, and the socket bound with its accept loop
             // already servicing connections, as early as possible —
             // before migration/build (see `run()`'s macOS single-instance
@@ -1675,6 +1745,11 @@ pub fn run() {
                     .collect();
                 if !paths.is_empty() {
                     _app.state::<PendingFiles>().0.lock().unwrap().extend(paths);
+                    // macOS activates the app, but leaves a minimized window
+                    // in the Dock.
+                    if let Some(window) = _app.get_webview_window("main") {
+                        bring_to_front(&window);
+                    }
                     let _ = _app.emit("mojidori://open-files", ());
                 }
             }
@@ -1703,8 +1778,8 @@ pub fn run() {
 mod tests {
     use super::{
         atomic_write, existing_paths_from_args, existing_paths_from_args_in, explain_detection,
-        open_document, preview_slice, save_document, tmp_candidate_path, Fingerprint, PendingFiles,
-        EXPLAIN_SAMPLE_BYTES, LARGE_FILE_THRESHOLD, PREVIEW_BYTES,
+        grown_height, open_document, preview_slice, save_document, tmp_candidate_path, Fingerprint,
+        PendingFiles, EXPLAIN_SAMPLE_BYTES, LARGE_FILE_THRESHOLD, PREVIEW_BYTES,
     };
     // Only the unix-gated symlink tests use these; an unconditional import
     // is an unused-import error under -D warnings on Windows.
@@ -1733,6 +1808,15 @@ mod tests {
     ) -> std::io::Result<CommitOutcome> {
         let (write_target, _, _) = resolve_write_destination(path)?;
         atomic_write(&write_target, bytes)
+    }
+
+    #[test]
+    fn the_menu_height_is_given_back_as_far_as_there_is_room() {
+        assert_eq!(grown_height(700, 720, 900), 720);
+        assert_eq!(grown_height(700, 720, 712), 712);
+        // Already past the taskbar, or on no known part of the screen.
+        assert_eq!(grown_height(700, 720, 650), 700);
+        assert_eq!(grown_height(700, 720, -5), 700);
     }
 
     #[test]

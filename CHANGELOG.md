@@ -74,6 +74,9 @@ Semantic Versioning compatibility guarantees.
 - Windows: menu shortcuts such as Ctrl+S, Ctrl+T, and Ctrl+O work while the
   text has the focus. F5 and Ctrl+R no longer reload the window, and neither
   does its context menu on any platform.
+- Starting the app again, or opening a file with it, brings back a window that
+  is minimized or, on macOS, hidden.
+- Windows: the window no longer gets a little shorter every time the app starts.
 - Questions no longer have an English "Cancel" button in the other languages.
 - Quitting from the Dock or the app switcher on macOS, and logging out, no
   longer skip the hot-exit backup (#412).
