@@ -54,7 +54,7 @@ import { editorTheme } from "./editor-theme";
 import { cm6Phrases } from "./editor-phrases";
 import { nearEnd, nearStart } from "./chunkpolicy";
 import { detectIndentation, type IndentInfo } from "./indentdetect";
-import type { Locale } from "./i18n";
+import { t, type Locale } from "./i18n";
 import { trailingWhitespaceSpans } from "./lineops";
 import {
   replaceAllInSelection as coreReplaceAllInSelection,
@@ -255,8 +255,9 @@ export interface EditorHandle {
    */
   setIndentation(info: IndentInfo, fallbackWidth: number): void;
   /** Localize the CM6 find/replace panel's built-in strings (labels,
-   *  placeholders, screen-reader announcements) via `EditorState.phrases`.
-   *  Purely presentational, like show-invisibles/word-wrap above. */
+   *  placeholders, screen-reader announcements) via `EditorState.phrases`,
+   *  and what a screen reader calls the text area. The app's own language
+   *  (i18n.ts `setLocale`) has to be set first. Purely presentational, like show-invisibles/word-wrap above. */
   setLocale(locale: Locale): void;
   /**
    * Pick a language for the live buffer by filename and load it lazily.
@@ -1837,7 +1838,10 @@ export function createEditor(
       });
     },
     setLocale: (locale) => {
-      currentPhrases = EditorState.phrases.of(cm6Phrases(locale));
+      currentPhrases = [
+        EditorState.phrases.of(cm6Phrases(locale)),
+        EditorView.contentAttributes.of({ "aria-label": t("editor.label") }),
+      ];
       view.dispatch({ effects: phrases.reconfigure(currentPhrases) });
     },
     async setLanguage(filename, stillWanted) {

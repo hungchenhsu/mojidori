@@ -44,6 +44,9 @@ export interface Messages {
   "tabs.revealInFinder": string;
   "tabs.revealInExplorer": string;
 
+  /** What a screen reader calls the text area. */
+  "editor.label": string;
+
   "statusbar.noFile": string;
   "statusbar.cursor": (line: number, column: number) => string;
   "statusbar.goToLineTitle": string;
@@ -619,6 +622,8 @@ const en: Messages = {
   "tabs.revealInFinder": "Reveal in Finder",
   "tabs.revealInExplorer": "Reveal in File Explorer",
 
+  "editor.label": "Editor",
+
   "statusbar.noFile": "No file",
   "statusbar.cursor": (line, column) => `Ln ${line}, Col ${column}`,
   "statusbar.goToLineTitle": "Go to Line…",
@@ -1101,6 +1106,8 @@ const zhTW: Messages = {
   "tabs.revealInFinder": "在 Finder 中顯示",
   "tabs.revealInExplorer": "在檔案總管中顯示",
 
+  "editor.label": "編輯區",
+
   "statusbar.noFile": "無檔案",
   "statusbar.cursor": (line, column) => `第 ${line} 行，第 ${column} 欄`,
   "statusbar.goToLineTitle": "跳至行號…",
@@ -1533,6 +1540,8 @@ const ja: Messages = {
   "tabs.copyPath": "パスをコピー",
   "tabs.revealInFinder": "Finderで表示",
   "tabs.revealInExplorer": "エクスプローラーで表示",
+
+  "editor.label": "エディター",
 
   "statusbar.noFile": "ファイルなし",
   "statusbar.cursor": (line, column) => `行 ${line}、列 ${column}`,
@@ -1995,6 +2004,8 @@ const zhCN: Messages = {
   "tabs.copyPath": "复制路径",
   "tabs.revealInFinder": "在 Finder 中显示",
   "tabs.revealInExplorer": "在文件资源管理器中显示",
+
+  "editor.label": "编辑区",
 
   "statusbar.noFile": "无文件",
   "statusbar.cursor": (line, column) => `第 ${line} 行，第 ${column} 列`,

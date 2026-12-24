@@ -813,10 +813,7 @@ export function showFindInFiles(
   };
 
   input.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      close();
-    } else if (event.key === "Enter") {
+    if (event.key === "Enter") {
       event.preventDefault();
       void runSearch();
     }
@@ -846,16 +843,21 @@ export function showFindInFiles(
 
   replaceInput.addEventListener("input", invalidatePreview);
   replaceInput.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      close();
-    } else if (event.key === "Enter") {
+    if (event.key === "Enter") {
       event.preventDefault();
       void runReplaceScan();
     }
   });
   replaceButton.addEventListener("click", () => void runReplaceScan());
   executeButton.addEventListener("click", () => void runReplaceExecute());
+
+  // On the panel, because the focus is often on a button: at first, before a
+  // folder was ever chosen, always.
+  panel.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    close();
+  });
 
   overlay.appendChild(panel);
   document.body.appendChild(overlay);

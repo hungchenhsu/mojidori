@@ -47,6 +47,7 @@ Semantic Versioning compatibility guarantees.
 
 ### Accessibility
 
+- Screen readers have a name for the text area.
 - Search matches show their text in the normal text color, and the line with
   the cursor has a fainter tint, so comments and other colored text stay
   readable. Two syntax colors in the Paper theme are slightly darker.
@@ -75,6 +76,12 @@ Semantic Versioning compatibility guarantees.
   text has the focus. F5 and Ctrl+R no longer reload the window, and neither
   does its context menu on any platform.
 - Questions no longer have an English "Cancel" button in the other languages.
+- Choosing Reload when a save finds a newer version of the file reloads it,
+  instead of asking about the unsaved changes a second time.
+- Menu commands no longer run while the app asks whether to save, reload, or
+  overwrite a file, except display settings and quitting. Close Tab, for
+  example, asked twice when its shortcut was pressed twice.
+- Escape closes Find in Files also while a button has the focus.
 - Quitting from the Dock or the app switcher on macOS, and logging out, no
   longer skip the hot-exit backup (#412).
 - When another program renames an open file within its folder, the tab
