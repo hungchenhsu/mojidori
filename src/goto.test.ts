@@ -97,6 +97,7 @@ describe("Go to Line hint and invalid input", () => {
     const input = document.querySelector<HTMLInputElement>(".goto-panel input")!;
     const hint = document.querySelector<HTMLElement>(".goto-hint")!;
     expect(input.getAttribute("aria-describedby")).toBe(hint.id);
+    expect(input.getAttribute("aria-label")).toBe(input.placeholder);
     expect(hint.textContent).toBe("Current line 3 of 9. Type a line, or line:column.");
 
     input.value = "12x";
