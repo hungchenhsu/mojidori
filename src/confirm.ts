@@ -1,7 +1,7 @@
 // Three-way close confirmation (the native dialog plugin only offers two
 // buttons). Modal: clicking outside does nothing; Esc cancels, Enter saves.
 import { confirm, type ConfirmDialogOptions } from "@tauri-apps/plugin-dialog";
-import { installModal } from "./modal";
+import { duringSystemQuestion, installModal } from "./modal";
 import { t } from "./i18n";
 
 export type CloseChoice = "save" | "discard" | "cancel";
@@ -66,5 +66,7 @@ export function confirmDialog(
   message: string,
   options: ConfirmDialogOptions & { okLabel: string },
 ): Promise<boolean> {
-  return confirm(message, { cancelLabel: t("confirm.cancel"), ...options });
+  return duringSystemQuestion(() =>
+    confirm(message, { cancelLabel: t("confirm.cancel"), ...options }),
+  );
 }

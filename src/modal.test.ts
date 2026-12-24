@@ -2,7 +2,8 @@
 // focus trap, and focus restoration when the overlay leaves the DOM.
 import { afterEach, describe, expect, it } from "vitest";
 import { showCloseConfirm } from "./confirm";
-import { installModal, tabbableIn } from "./modal";
+import { themeChoices } from "./preferences";
+import { duringSystemQuestion, installModal, isQuestionOpen, runsDuringQuestion, tabbableIn } from "./modal";
 
 function flushObservers(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
@@ -262,6 +263,39 @@ describe("installModal", () => {
     overlay.remove();
     await flushObservers();
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it("tells a question from a panel", async () => {
+    const { overlay, dialog } = buildModal(`<button>a</button>`);
+    installModal(overlay, dialog);
+    expect(isQuestionOpen()).toBe(false);
+    const choice = showCloseConfirm("notes.txt");
+    expect(isQuestionOpen()).toBe(true);
+    document.querySelector<HTMLButtonElement>(".confirm-primary")!.click();
+    await choice;
+    expect(isQuestionOpen()).toBe(false);
+  });
+
+  it("counts a system question until it is answered, also when it fails", async () => {
+    let answer!: (value: boolean) => void;
+    const asked = duringSystemQuestion(() => new Promise<boolean>((resolve) => (answer = resolve)));
+    expect(isQuestionOpen()).toBe(true);
+    answer(true);
+    await expect(asked).resolves.toBe(true);
+    expect(isQuestionOpen()).toBe(false);
+
+    await expect(duringSystemQuestion(() => Promise.reject(new Error("no")))).rejects.toThrow("no");
+    expect(isQuestionOpen()).toBe(false);
+  });
+
+  it("lets only display settings and quitting run during a question", () => {
+    const themes = themeChoices().map(({ value }) => `theme_${value}`);
+    for (const id of ["quit", "word_wrap", "zoom_in", ...themes]) {
+      expect(runsDuringQuestion(id), id).toBe(true);
+    }
+    for (const id of ["close_tab", "save", "save_as", "open", "new_tab", "read_only", "find_in_files", "sort_lines"]) {
+      expect(runsDuringQuestion(id), id).toBe(false);
+    }
   });
 
   it("is wired into the confirm dialogs", async () => {

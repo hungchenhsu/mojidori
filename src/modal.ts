@@ -69,6 +69,53 @@ export function tabbableIn(root: HTMLElement): HTMLElement[] {
   return result;
 }
 
+/** System questions waiting for an answer. On macOS they are sheets, which
+ *  leave the menu and its shortcuts working. */
+let systemQuestions = 0;
+
+/** Count a system question as open until it is answered. */
+export async function duringSystemQuestion<T>(ask: () => Promise<T>): Promise<T> {
+  systemQuestions += 1;
+  try {
+    return await ask();
+  } finally {
+    systemQuestions -= 1;
+  }
+}
+
+/** Whether a question, the app's own or the system's, is waiting for an
+ *  answer. */
+export function isQuestionOpen(): boolean {
+  return (
+    systemQuestions > 0 ||
+    document.querySelector('[role="alertdialog"][aria-modal="true"]') !== null
+  );
+}
+
+const RUNS_DURING_QUESTION = new Set([
+  "quit",
+  "word_wrap",
+  "show_invisibles",
+  "indent_guides",
+  "suspicious_chars",
+  "theme_system",
+  "theme_light",
+  "theme_dark",
+  "theme_paper",
+  "theme_dusk",
+  "zoom_in",
+  "zoom_out",
+  "zoom_reset",
+]);
+
+/** Whether the menu command still runs while a question waits for its answer:
+ *  only display settings and quitting. Anything else could act on the document
+ *  the question is about; a second Close Tab, for one, asked again about a
+ *  closed tab. */
+export function runsDuringQuestion(command: string): boolean {
+  return RUNS_DURING_QUESTION.has(command);
+}
+
 /**
  * Make `dialog` (inside `overlay`) an accessible modal. Call right after
  * the overlay is attached to the document and before focusing its initial

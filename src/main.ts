@@ -133,6 +133,7 @@ import {
   uniqueLines,
   upperCase,
 } from "./lineops";
+import { duringSystemQuestion, isQuestionOpen, runsDuringQuestion } from "./modal";
 import { isConfirmedMissing } from "./missingondisk";
 import { isMojibakeSnapshotStale, showMojibakeWizard } from "./mojibake";
 import { planNormalization, type NormalizeForm } from "./normalize";
@@ -1607,8 +1608,9 @@ async function drainLock(doc: Doc): Promise<void> {
 /**
  * Replace `doc`'s buffer with what's on disk right now. Every caller has
  * already resolved discarding whatever the buffer held (a clean doc, or an
- * explicit reload/overwrite confirmation) — see handleExternalChange and
- * saveFlow's stale-confirm branch. Public entry point: defers instead of
+ * explicit reload confirmation) — see handleExternalChange. Public entry
+ * point, but not for saveFlow's stale-confirm branch, which holds the lock
+ * and calls fetchAndApplyReload itself: defers instead of
  * running if a save or another reload is already in flight for this doc
  * (issue #124) rather than racing it — see savemutex.ts's module comment
  * for what that race used to do to the hot-exit backup and doc.fingerprint.
@@ -1796,12 +1798,9 @@ async function reevaluateReload(doc: Doc): Promise<void> {
   const path = doc.path;
   if (!path) return;
   try {
-    // reloadEncodingFor, not doc.encoding directly (issue #161): this is
-    // the path a stale-save dialog's own "Reload" choice actually takes
-    // (reloadFromDisk always defers while runSaveFlow's own save lock is
-    // still held across that dialog — see savemutex.ts's mustDefer doc
-    // comment) — most likely to run *during* Save with Encoding's
-    // speculative window, so it's the call site most exposed to this bug.
+    // reloadEncodingFor, not doc.encoding directly (issue #161): a reload
+    // put off while a Save with Encoding held the lock runs inside that
+    // save's speculative window.
     //
     // This opening fetch is its own await gap too (issue #223): captured
     // before it starts and validated once it resolves, the same
@@ -2428,7 +2427,8 @@ async function runSaveFlow(doc: Doc, saveAs: boolean): Promise<SaveFlowResult> {
     // reproduces exactly the P1-adjacent build break that would be, not a
     // cosmetic style choice.
     try {
-      path = await saveDialog({ defaultPath: path ?? doc.title });
+      const defaultPath = path ?? doc.title;
+      path = await duringSystemQuestion(() => saveDialog({ defaultPath }));
     } catch (error) {
       await reportSaveFailureBestEffort(error);
       return { written: false, stale: false };
@@ -2640,13 +2640,13 @@ async function runSaveFlow(doc: Doc, saveAs: boolean): Promise<SaveFlowResult> {
         // exactly like the passive watcher-triggered reload — the user's
         // unsaved edits in this tab are discarded along with the save
         // attempt (the dialog message warns about this explicitly), and
-        // nothing is written to disk. Also reported stale for consistency
-        // with the "cancel" branch above, though it makes no observable
-        // difference to the Save with Encoding rollback: applyOpenedForReload
-        // (run inside reloadFromDisk) already cleared doc.speculativeEncoding,
-        // so that rollback's own reference-equality check already skips it
-        // regardless of this result's stale flag.
-        await reloadFromDisk(doc);
+        // nothing is written to disk. Reported stale like
+        // "cancel" above: once the reload is applied, doc.speculativeEncoding
+        // is cleared and the Save with Encoding rollback skips itself; if it
+        // isn't (the file can't be read, say), stale keeps the doc dirty.
+        // Not reloadFromDisk: this save holds the lock, so that would be put
+        // off until later and then ask about the unsaved edits once more.
+        await fetchAndApplyReload(doc);
         return { written: false, stale: true };
       }
       // "overwrite": the user explicitly chose to clobber the external
@@ -3162,8 +3162,7 @@ function showEncodingMenu(anchor: HTMLElement): void {
             // The protected original is also mirrored onto
             // doc.speculativeEncoding (issue #161): a reload landing
             // before this save resolves — the stale-save dialog's own
-            // "Reload" choice, most commonly, deferred through the lock
-            // into reevaluateReload — decodes with it instead of this
+            // "Reload" choice, most commonly — decodes with it instead of this
             // not-yet-written target (see asyncguard.ts's
             // reloadEncodingFor). applyOpenedForReload clears the marker
             // the instant such a reload actually applies, which doubles
@@ -3255,10 +3254,9 @@ function showEncodingMenu(anchor: HTMLElement): void {
                   doc.encoding = original.encoding;
                   doc.withBom = original.withBom;
                   // Issue #231: a write failure that never reached disk
-                  // (stale or not — a stale failure resolved via the
-                  // stale dialog's own "reload" choice already cleared
-                  // speculativeEncoding above via applyOpenedForReload,
-                  // so this never runs for that case) must also undo the
+                  // (stale or not — once a reload chosen in the stale
+                  // dialog is applied, applyOpenedForReload has cleared
+                  // speculativeEncoding, so this doesn't run) must also undo the
                   // force-dirty transition above, not just
                   // encoding/withBom, when it's still safe to. Delegated to
                   // savecompletion.ts's shouldRollbackForceDirty (issue
@@ -4000,6 +3998,11 @@ function dispatchMenuCommand(id: string): void {
       return;
     }
     if (id !== "quit") return;
+  }
+  if (isQuestionOpen() && !runsDuringQuestion(id)) {
+    // Read-Only is a check item, which the system has already toggled.
+    if (tabs.active) syncReadOnlyState(tabs.active);
+    return;
   }
   switch (id) {
     // Only the Command Palette gets here; quit.rs handles the menu item.

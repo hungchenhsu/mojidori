@@ -377,7 +377,7 @@ describe("showFindInFiles — stopping a search in the core", () => {
   it("closing the panel stops the running search", async () => {
     const { input, search } = await openWithRunningSearch("closed-query-416");
     expect(cancelSearch).not.toHaveBeenCalled();
-    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(document.querySelector(".fif-overlay")).toBeNull();
     expect(cancelSearch).toHaveBeenCalledTimes(1);
 
@@ -386,11 +386,18 @@ describe("showFindInFiles — stopping a search in the core", () => {
     expect(findHistory()).not.toContain("closed-query-416");
   });
 
+  it("closes with Escape while a button has the focus", () => {
+    showFindInFiles(() => {});
+    const folder = document.querySelector<HTMLButtonElement>(".fif-folder")!;
+    folder.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(document.querySelector(".fif-overlay")).toBeNull();
+  });
+
   it("closing after the search has finished stops nothing", async () => {
     const { input, search } = await openWithRunningSearch("needle");
     search.resolve(results([]));
     await flush();
-    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(cancelSearch).not.toHaveBeenCalled();
   });
 

@@ -3,6 +3,7 @@ import { getSearchQuery, SearchQuery, setSearchQuery } from "@codemirror/search"
 import { EditorView } from "@codemirror/view";
 import { describe, expect, it } from "vitest";
 import { createEditor } from "./editor";
+import { setLocale } from "./i18n";
 import { cm6Phrases } from "./editor-phrases";
 
 describe("CodeMirror phrases", () => {
@@ -39,6 +40,21 @@ describe("CodeMirror phrases", () => {
     expect(zhCN.phrase("Replace")).toBe("替换");
     expect(zhCN.phrase("Unfold line")).toBe("展开此行");
     expect(zhCN.phrase("replaced $ matches", 3)).toBe("已替换 3 个匹配项");
+  });
+
+  it("names the text area for screen readers, in the app's language", () => {
+    const parent = document.createElement("div");
+    const editor = createEditor(parent, () => {}, () => {}, () => {}, () => {});
+    const content = parent.querySelector(".cm-content")!;
+    try {
+      for (const [locale, expected] of [["zh-TW", "編輯區"], ["en", "Editor"]] as const) {
+        setLocale(locale);
+        editor.setLocale(locale);
+        expect(content.getAttribute("aria-label")).toBe(expected);
+      }
+    } finally {
+      EditorView.findFromDOM(parent.querySelector(".cm-editor")!)!.destroy();
+    }
   });
 
   it("updates an open search panel through the editor without losing its query", () => {

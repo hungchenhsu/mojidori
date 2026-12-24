@@ -54,14 +54,9 @@ export interface LockEntryInput {
  * main.ts's saveFlow and reloadFromDisk both consult this at entry, before
  * either touches any doc state.
  *
- * This also means saveFlow's own internal reloadFromDisk call (the
- * stale-confirm dialog's "reload" choice) defers rather than running
- * inline — main.ts's withLock still holds the save lock for the entire
- * saveFlow body, including that dialog. It doesn't deadlock: the deferred
- * reload becomes a pendingReload that drainLock processes the instant
- * saveFlow's own withLock releases the lock in its finally block, so the
- * reload still runs, just via the same drain path every other deferred
- * request takes instead of a direct call.
+ * The stale-confirm dialog's "reload" choice inside saveFlow is the one
+ * reload that skips this check: the save it replaces holds the lock and
+ * writes nothing any more, so main.ts reloads in its place.
  */
 export function mustDefer(input: LockEntryInput): boolean {
   return input.inFlight !== null;

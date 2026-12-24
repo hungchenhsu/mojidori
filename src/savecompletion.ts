@@ -81,8 +81,8 @@ export function decideSaveCompletion(
  * `asyncguard.ts` identity check (nothing else touched the doc while the
  * save's IPC round trip was in flight). Neither gate says anything about
  * *why* the write failed. A **stale** failure (`written: false, stale:
- * true` — the user saw the stale-file dialog and chose "cancel", the only
- * stale outcome that reaches this rollback at all; "reload" already clears
+ * true` — the user saw the stale-file dialog and chose "cancel", or chose
+ * "reload" and the file couldn't be read; an applied reload clears
  * `doc.speculativeEncoding` via `applyOpenedForReload`, which excludes it
  * before this function would even run) means the disk was already proven
  * to differ from what this doc's save assumed. Restoring `dirty: false` in
